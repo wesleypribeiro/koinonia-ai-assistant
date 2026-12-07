@@ -1,0 +1,21 @@
+schema: spec-driven
+# Contexto mínimo do projeto para criação de artefatos OpenSpec.
+# Detalhes completos estão em openspec/project.md.
+project:
+  name: Koinonia AI Assistant
+  language: pt-BR
+  stack:
+    - Next.js
+    - React
+    - TypeScript
+    - Tailwind CSS
+    - Motion (Framer Motion)
+    - Python
+    - FastAPI
+    - OpenAI API
+    - Edge TTS
+    - Applio RVC
+    - Zod
+    - Vitest
+    - React Testing Library
+    - Pytest

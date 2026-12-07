@@ -1,0 +1,50 @@
+# Dependências
+node_modules/
+apps/api/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Build
+apps/web/.next/
+apps/web/out/
+apps/web/build/
+apps/api/dist/
+*.tsbuildinfo
+
+# Variáveis de ambiente e credenciais — NUNCA versionar valores reais
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+*credentials*
+*secret*
+
+# Modelos de voz RVC (Applio) — nunca versionar nem publicar
+*.pth
+*.index
+
+# Áudio, voz e gravações pessoais
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.m4a
+*.aac
+*.webm
+recordings/
+audio/
+voice-models/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+coverage/
+.pytest_cache/
