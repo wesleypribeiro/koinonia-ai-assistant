@@ -33,6 +33,33 @@ class Settings:
         self.host = os.environ.get("API_HOST", "127.0.0.1")
         self.port = int(os.environ.get("API_PORT", "8000"))
         self.log_level = os.environ.get("LOG_LEVEL", "info")
+        # OpenAI API (LLM + Whisper): a chave é opcional na inicialização
+        # para que o serviço suba sem ela; os endpoints de conversa falham
+        # com erro explícito (503) quando ela está ausente.
+        self.openai_api_key = os.environ.get("OPENAI_API_KEY") or None
+        self.openai_model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+        self.openai_transcribe_model = os.environ.get(
+            "OPENAI_TRANSCRIBE_MODEL", "whisper-1"
+        )
+        self.system_prompt = os.environ.get(
+            "SYSTEM_PROMPT",
+            "Você é a Koinonia, uma assistente pessoal de inteligência "
+            "artificial da Koinonia Dev. Responda em português brasileiro, "
+            "de forma clara, amigável e direta.",
+        )
+        # Edge TTS (síntese de fala, sem chave de API).
+        self.tts_voice = os.environ.get("TTS_VOICE", "pt-BR-FranciscaNeural")
+        # Limites documentados da conversa (ver README.md).
+        self.max_audio_bytes = int(os.environ.get("MAX_AUDIO_BYTES", "10485760"))
+        self.max_history_messages = int(
+            os.environ.get("MAX_HISTORY_MESSAGES", "40")
+        )
+        self.max_chat_message_chars = int(
+            os.environ.get("MAX_CHAT_MESSAGE_CHARS", "4000")
+        )
+        self.max_synthesis_chars = int(
+            os.environ.get("MAX_SYNTHESIS_CHARS", "5000")
+        )
 
 
 def get_settings() -> Settings:

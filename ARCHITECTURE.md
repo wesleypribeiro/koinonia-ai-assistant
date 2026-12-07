@@ -1,6 +1,6 @@
-# Arquitetura — Koinonia AI Assistant (fundação)
+# Arquitetura — Koinonia AI Assistant
 
-Documento da change `project-foundation`. Decisões e racional completo em `openspec/changes/project-foundation/design.md`.
+Documento atualizado na change `voice-conversation-core` (fundação: `project-foundation`, arquivada). Decisões e racional completo em `openspec/changes/voice-conversation-core/design.md`.
 
 ## Visão geral
 
@@ -28,10 +28,15 @@ koinonia-ai-assistant/
 │   │   │   ├── favicon.ico
 │   │   │   ├── globals.css   # Tailwind CSS
 │   │   │   ├── layout.tsx    # Layout raiz (pt-BR, metadados do projeto)
-│   │   │   ├── page.tsx      # Página inicial — placeholder da fundação
+│   │   │   ├── page.tsx      # Página inicial — renderiza ChatConversation
 │   │   │   └── page.test.tsx
+│   │   ├── components/
+│   │   │   ├── ChatConversation.tsx      # Conversa texto/voz, estados e erros
+│   │   │   └── ChatConversation.test.tsx
 │   │   ├── eslint.config.mjs
 │   │   ├── lib/
+│   │   │   ├── api.ts        # Cliente HTTP: /chat, /transcribe, /synthesize
+│   │   │   ├── api.test.ts
 │   │   │   ├── config.ts     # Config pública validada com Zod
 │   │   │   └── config.test.ts
 │   │   ├── next-env.d.ts   # Gerado pelo Next.js
@@ -50,17 +55,31 @@ koinonia-ai-assistant/
 │       │   ├── config.py     # Settings a partir do ambiente; falha sem APP_ENV
 │       │   ├── models/       # Modelos de domínio futuros (ver abaixo)
 │       │   ├── routers/
-│       │   │   └── health.py # GET /health
+│       │   │   ├── health.py     # GET /health
+│       │   │   ├── chat.py       # POST /chat
+│       │   │   ├── transcribe.py # POST /transcribe
+│       │   │   └── synthesize.py # POST /synthesize
 │       │   ├── schemas/
-│       │   │   └── health.py # HealthResponse (Pydantic)
+│       │   │   ├── health.py        # HealthResponse (Pydantic)
+│       │   │   ├── chat.py          # ChatRequest/ChatResponse/ChatMessage
+│       │   │   ├── transcription.py # TranscriptionResponse
+│       │   │   └── synthesis.py     # SynthesisRequest
 │       │   └── services/
-│       │       └── health.py # Lógica do estado de saúde
+│       │       ├── health.py        # Lógica do estado de saúde
+│       │       ├── llm.py           # LLM (OpenAI API); ProviderError em falha
+│       │       ├── transcription.py # STT (Whisper API) + validação de áudio
+│       │       ├── speech.py        # TTS (Edge TTS) → pipeline de áudio
+│       │       ├── audio_pipeline.py# Ponto de extensão do áudio (RVC futuro)
+│       │       └── errors.py        # ProviderError (traduzido em HTTP 503)
 │       ├── pyproject.toml    # Dependências com versões fixadas + config do Pytest
 │       ├── requirements.txt  # Lockfile do backend (pip freeze)
 │       └── tests/
 │           ├── conftest.py   # Define APP_ENV=test antes dos imports
 │           ├── test_config.py
-│           └── test_health.py
+│           ├── test_health.py
+│           ├── test_chat.py
+│           ├── test_transcribe.py
+│           └── test_synthesize.py
 └── openspec/
     ├── config.yaml
     ├── project.md            # Contexto do projeto (fonte de verdade do OpenSpec)
@@ -84,7 +103,8 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 
 - O frontend fala com o backend por HTTP. A base URL vem de `NEXT_PUBLIC_API_URL` (validada com Zod em `apps/web/lib/config.ts`, padrão `http://localhost:8000`).
 - Os formatos de requisição/resposta serão definidos por change, com Zod no frontend e esquemas Pydantic no backend — nunca por inferência a partir de exemplos.
-- O único endpoint da fundação é `GET /health`, que responde HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>"}`.
+- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>"}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR).
+- O backend é sem estado: o histórico da conversa vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a futura camada RVC será inserida, sem mudar o contrato do endpoint.
 
 ## Responsabilidades no backend
 
@@ -93,7 +113,7 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 | `app/main.py` | Monta a aplicação FastAPI e registra os routers | `app` |
 | `app/config.py` | Lê e valida variáveis de ambiente | `Settings`, `settings` |
 | `app/routers/` | Rotas HTTP, sem lógica de negócio | `routers/health.py` |
-| `app/services/` | Lógica de negócio | `services/health.py` |
+| `app/services/` | Lógica de negócio | `services/llm.py`, `services/transcription.py`, `services/speech.py` |
 | `app/schemas/` | Modelos Pydantic de requisição/resposta | `schemas/health.py` |
 | `app/models/` | Modelos de domínio futuros (nesta fundação, apenas o pacote com documentação; os modelos de dados são os esquemas em `app/schemas/`) | — |
 

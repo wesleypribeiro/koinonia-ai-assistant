@@ -2,7 +2,7 @@
 
 Assistente pessoal de inteligência artificial com voz personalizada, treinada com um modelo RVC no Applio. O objetivo inicial é produzir um Reels para as redes sociais da Koinonia Dev, demonstrando capacidades de desenvolvimento de software e inteligência artificial.
 
-> Estado atual: **fundação do projeto** (change OpenSpec `project-foundation`). Existe apenas o esqueleto — frontend Next.js, backend FastAPI com `GET /health`, base de testes e regras de segurança. Conversa por voz, RVC, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/project-foundation/ROADMAP.md`).
+> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. RVC, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
 
 ## Pré-requisitos
 
@@ -41,8 +41,28 @@ cp apps/api/.env.example apps/api/.env
 | `API_HOST` | `apps/api` | Não (padrão: `127.0.0.1`) | Host do backend |
 | `API_PORT` | `apps/api` | Não (padrão: `8000`) | Porta do backend |
 | `LOG_LEVEL` | `apps/api` | Não (padrão: `info`) | Nível de log |
+| `OPENAI_API_KEY` | `apps/api` | Sim, para conversar (sem ela, o serviço sobe, mas `POST /chat` e `POST /transcribe` respondem HTTP 503) | Chave da OpenAI API (LLM + Whisper), somente no backend |
+| `OPENAI_MODEL` | `apps/api` | Não (padrão: `gpt-4o-mini`) | Modelo do LLM |
+| `OPENAI_TRANSCRIBE_MODEL` | `apps/api` | Não (padrão: `whisper-1`) | Modelo de transcrição |
+| `SYSTEM_PROMPT` | `apps/api` | Não (padrão: assistente Koinonia, em pt-BR — ver `apps/api/app/config.py`) | Personalidade da assistente |
+| `TTS_VOICE` | `apps/api` | Não (padrão: `pt-BR-FranciscaNeural`) | Voz do Edge TTS (pt-BR) |
+| `MAX_AUDIO_BYTES` | `apps/api` | Não (padrão: `10485760`, 10 MB) | Tamanho máximo do áudio de transcrição |
+| `MAX_HISTORY_MESSAGES` | `apps/api` | Não (padrão: `40`) | Máximo de mensagens de histórico por requisição de chat |
+| `MAX_CHAT_MESSAGE_CHARS` | `apps/api` | Não (padrão: `4000`) | Tamanho máximo de uma mensagem de chat |
+| `MAX_SYNTHESIS_CHARS` | `apps/api` | Não (padrão: `5000`) | Tamanho máximo do texto de síntese |
 
 Sem `APP_ENV`, o backend não inicia e falha com `RuntimeError` identificando a variável ausente.
+
+## Endpoints
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `GET` | `/health` | Estado do serviço |
+| `POST` | `/chat` | `{ message, history }` → `{ reply }` (LLM, sem streaming) |
+| `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }` |
+| `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro |
+
+O fluxo de voz é: gravação no navegador → `POST /transcribe` → `POST /chat` → `POST /synthesize` → reprodução. O áudio da síntese passa por um ponto de extensão explícito (`apps/api/app/services/audio_pipeline.py`), onde a futura camada RVC será inserida sem mudar o contrato. Falha em um provedor não apaga a conversa: a resposta em texto continua visível se a voz falhar, e a mensagem do usuário permanece se o LLM falhar.
 
 ## Desenvolvimento
 
@@ -100,7 +120,7 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Versões fixadas
 
 - **Frontend:** Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.3, Zod 4.6.7, Vitest 5.1.2, React Testing Library 16.3.3, ESLint 10.16.0, Prettier 3.10.2. Lockfile: `apps/web/package-lock.json`.
-- **Backend:** FastAPI 0.165.2, Uvicorn 0.56.0, Pydantic 2.14.4, Starlette 1.10.0, Pytest 9.2.0, HTTPX 0.29.0. Lockfile: `apps/api/requirements.txt` (gerado por `pip freeze`) e versões fixadas em `apps/api/pyproject.toml`.
+- **Backend:** FastAPI 0.165.2, Uvicorn 0.56.0, Pydantic 2.14.4, Starlette 1.10.0, Pytest 9.2.0, HTTPX 0.29.0, OpenAI 3.65.0 (LLM + Whisper), Edge TTS 7.4.2, python-multipart 0.0.34. Lockfile: `apps/api/requirements.txt` (gerado por `pip freeze`) e versões fixadas em `apps/api/pyproject.toml`.
 
 ## Desenvolvimento com OpenSpec (SDD)
 
