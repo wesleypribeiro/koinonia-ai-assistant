@@ -1,0 +1,7 @@
+name: rvc-provider-local
+schema: spec-driven
+status: proposta
+language: pt-BR
+depends_on:
+  - project-foundation
+  - voice-conversation-core
