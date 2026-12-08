@@ -24,7 +24,7 @@
   Verificado em 2026-12-08 no Fedora do Wesley, com o modelo de exemplo `Eric_Cartman_PTBR`:
   - Backend subiu a partir de `apps/api` usando somente o `.env` (sem variáveis inline, sem `cd` para a pasta do Applio e sem `--app-dir`).
   - `GET /health`: `rvc.available: true`.
-  - `POST /synthesize`: funcionando (HTTP 200 com `X-Koinonia-RVC: converted`), confirmado por Wesley ("está funcionando certinho"). Durações das chamadas não foram registradas.
+  - `POST /synthesize` (texto "Olá, eu sou a Koinonia, sua assistente pessoal.", saída `/tmp/saida.wav`): HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes nas duas chamadas, medido com `time curl` — 1ª em 64,75 s e 2ª em 5,76 s (tempos totais, incluindo Edge TTS). A 1ª chamada foi anômala: Wesley estava com um serviço de edição de vídeo rodando em segundo plano, consumindo CPU durante a conversão. A 2ª (5,76 s) é consistente com a 2ª chamada da verificação 3.4 (5,87 s).
   - Tropeço na verificação: o env do Applio não tinha o `python-dotenv` instalado (`ModuleNotFoundError: No module named 'dotenv'` em `config.py` linha 13); resolvido com `python -m pip install "python-dotenv==1.2.4"` no env do Applio. Também faltavam as linhas `RVC_` no `.env` (estavam comentadas); preenchidas com os caminhos do modelo de exemplo antes de reiniciar o servidor.
 
 ## 4. Documentação e verificação final

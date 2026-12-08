@@ -93,7 +93,7 @@ O ambiente Python do Applio precisa ter o `python-dotenv` instalado, pois o `con
 
 O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior instalada recusava a conexão com a Microsoft (`403` em `wss://speech.platform.bing.com`), e a atualização resolveu — o env não tem `pip` (é gerenciado pelo `uv`), então a atualização foi feita com `python -m ensurepip --upgrade` seguido de `python -m pip install -U "edge-tts==7.4.2"`, com aval do Wesley.
 
-**Verificação do fluxo simples no Fedora (2026-12-08, tarefa 3.1):** após o `git pull`, o backend subiu a partir de `apps/api` usando somente o `.env`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` funcionou com `X-Koinonia-RVC: converted`, confirmado pelo Wesley. Durações das chamadas não foram registradas.
+**Verificação do fluxo simples no Fedora (2026-12-08, tarefa 3.1):** após o `git pull`, o backend subiu a partir de `apps/api` usando somente o `.env`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` retornou HTTP 200 com `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes nas duas chamadas — 1ª em 64,75 s e 2ª em 5,76 s (tempos totais, incluindo Edge TTS, medidos com `time curl`). A 1ª chamada foi anômala: um serviço de edição de vídeo rodava em segundo plano consumindo CPU durante a conversão; a 2ª (5,76 s) é consistente com a 2ª chamada da verificação 3.4 (5,87 s).
 
 ## Endpoints
 
