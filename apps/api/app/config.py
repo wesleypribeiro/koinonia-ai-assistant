@@ -8,8 +8,19 @@ a variável ausente — em vez de iniciar parcialmente.
 """
 
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 from app.services.rvc_params import RVCConversionParams
+
+# O backend lê o ``.env`` de apps/api (ver README.md): sem isso, as
+# variáveis documentadas no ``.env.example`` nunca chegavam ao processo
+# e o serviço só subia com tudo passado inline no comando. Variáveis já
+# presentes no ambiente do terminal têm precedência (override=False) e
+# a ausência do arquivo não é erro — o serviço continua falhando de
+# forma explícita quando falta uma variável obrigatória.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 REQUIRED_ENV_VARS = ("APP_ENV",)
 VALID_APP_ENVS = ("development", "test", "production")

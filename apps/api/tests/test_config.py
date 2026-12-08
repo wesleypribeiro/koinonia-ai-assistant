@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 API_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -42,4 +44,20 @@ def test_invalid_app_env_fails_explicitly() -> None:
 def test_valid_app_env_loads_settings() -> None:
     env = {**os.environ, "APP_ENV": "test"}
     result = _run_import_with_env(env)
+    assert result.returncode == 0, result.stderr
+
+
+def test_dotenv_file_supplies_missing_app_env() -> None:
+    """O ``.env`` de apps/api é lido: sem ele, o backend documentado
+    no README só subia com as variáveis passadas inline no comando
+    (falha vista no Fedora em 2026-12-08)."""
+    dotenv_path = API_ROOT / ".env"
+    if dotenv_path.exists():
+        pytest.skip("já existe um .env real em apps/api")
+    env = {key: value for key, value in os.environ.items() if key != "APP_ENV"}
+    dotenv_path.write_text("APP_ENV=test\n", encoding="utf-8")
+    try:
+        result = _run_import_with_env(env)
+    finally:
+        dotenv_path.unlink(missing_ok=True)
     assert result.returncode == 0, result.stderr

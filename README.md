@@ -76,14 +76,16 @@ O áudio da síntese passa pelo ponto de extensão (`apps/api/app/services/audio
 
 **Comportamento de fallback:** sem modelo configurado, ou com arquivos ausentes, o backend sobe normalmente, `GET /health` mostra `rvc.available: false` com o motivo, e `POST /synthesize` devolve o áudio original da síntese com o cabeçalho `X-Koinonia-RVC: unavailable` (ou `disabled`). Com o RVC ativo, a resposta é WAV e o cabeçalho é `X-Koinonia-RVC: converted`. Desativar o RVC é só remover as variáveis `RVC_*` da configuração.
 
-**Verificação de ponta a ponta no Fedora (2026-12-08, tarefa 3.4):** com o modelo de exemplo `Eric_Cartman_PTBR`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` retornou HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes, nas duas chamadas — 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo Edge TTS). O áudio foi confirmado com a voz do modelo. O comando que funciona no Fedora (a partir da pasta do código do Applio, porque o `VoiceConverter` lê `rvc/configs/48000.json` por caminho relativo; `--app-dir` porque algo chamado `app` na pasta do Applio sombreia o pacote `app` do backend):
+**Verificação de ponta a ponta no Fedora (2026-12-08, tarefa 3.4):** com o modelo de exemplo `Eric_Cartman_PTBR`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` retornou HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes, nas duas chamadas — 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo Edge TTS). O áudio foi confirmado com a voz do modelo. Na época, o comando exigia as variáveis inline e a execução a partir da pasta do código do Applio com `--app-dir` (o backend não lia o `.env` e o `VoiceConverter` lê `rvc/configs/48000.json` por caminho relativo).
+
+**Execução no Fedora (fluxo simples, change `dotenv-e-rvc-cwd`):** o backend agora lê o `.env` de `apps/api` e o adaptador executa o Applio a partir do diretório dele, então basta rodar a partir de `apps/api`, com as variáveis no `.env` (copiar de `.env.example` e preencher `RVC_MODEL_PATH`, `RVC_INDEX_PATH` e `RVC_APPLIO_PATH`):
 
 ```bash
-cd /home/wesleypribeiro/Documentos/Dione/apps/Applio/applio
-APP_ENV=development RVC_MODEL_PATH=/home/wesleypribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth RVC_INDEX_PATH=/home/wesleypribeiro/.config/Applio/data/logs/IVF193_Flat_Eric_Cartman_PTBR/added_IVF193_Flat_nprobe_1_Eric_Cartman_PTBR_v2.index RVC_APPLIO_PATH=/home/wesleypribeiro/Documentos/Dione/apps/Applio/applio ~/Documentos/Dione/apps/Applio/env/bin/python -m uvicorn --app-dir /home/wesleypribeiro/koinonia-ai-assistant/apps/api app.main:app --host 127.0.0.1 --port 8000
+cd ~/koinonia-ai-assistant/apps/api
+~/Documentos/Dione/apps/Applio/env/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-As variáveis vão inline no comando porque o backend não lê o `.env` (limitação conhecida, ver "Trabalho futuro" no ROADMAP). O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior instalada recusava a conexão com a Microsoft (`403` em `wss://speech.platform.bing.com`), e a atualização resolveu — o env não tem `pip` (é gerenciado pelo `uv`), então a atualização foi feita com `python -m ensurepip --upgrade` seguido de `python -m pip install -U "edge-tts==7.4.2"`, com aval do Wesley.
+O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior instalada recusava a conexão com a Microsoft (`403` em `wss://speech.platform.bing.com`), e a atualização resolveu — o env não tem `pip` (é gerenciado pelo `uv`), então a atualização foi feita com `python -m ensurepip --upgrade` seguido de `python -m pip install -U "edge-tts==7.4.2"`, com aval do Wesley.
 
 ## Endpoints
 

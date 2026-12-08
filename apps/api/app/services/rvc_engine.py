@@ -27,6 +27,16 @@ Por isso os parâmetros opcionais só são enviados quando a assinatura
 verificada em carga os aceita; os quatro parâmetros de caminho são
 obrigatórios e a falta de qualquer um deles torna o provedor
 indisponível com erro explícito.
+
+O ``VoiceConverter`` do Applio lê ``rvc/configs/48000.json`` por
+caminho relativo ao diretório de trabalho — rodar o backend a partir
+de ``apps/api`` fazia o ``/health`` responder ``rvc.available: false``
+com ``No such file or directory: 'rvc/configs/48000.json'`` (verificado
+no Fedora em 2026-12-08). Por isso o adaptador troca temporariamente o
+diretório de trabalho para o ``RVC_APPLIO_PATH`` ao instanciar o
+conversor e a cada conversão, restaurando-o em seguida. A troca é
+global ao processo, então quem chama precisa serializar — o motor
+(``PersistentRVCEngine``) já serializa carga e conversão com um lock.
 """
 
 import asyncio
@@ -38,8 +48,9 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Iterator, Protocol
 
 from app.services.audio_format import decode_mp3_to_wav, validate_wav
 from app.services.errors import ProviderError
@@ -114,6 +125,22 @@ class ApplioInferenceBackend:
     def is_loaded(self) -> bool:
         return self._converter is not None
 
+    @contextmanager
+    def _in_applio_directory(self) -> Iterator[None]:
+        """Troca temporariamente o diretório de trabalho para o Applio.
+
+        O ``VoiceConverter`` lê ``rvc/configs/48000.json`` por caminho
+        relativo; sem isso a instanciação falha quando o backend roda a
+        partir de outro diretório. Restaura o diretório anterior sempre,
+        mesmo se a operação falhar.
+        """
+        previous = os.getcwd()
+        os.chdir(self._applio_path)
+        try:
+            yield
+        finally:
+            os.chdir(previous)
+
     def load(self, model_path: str, index_path: str) -> None:
         """Importa o ``VoiceConverter`` e pré-carrega o modelo."""
         if self._converter is not None:
@@ -169,7 +196,8 @@ class ApplioInferenceBackend:
         # ``filter_radius`` — passá-lo sempre quebraria a conversão.
         self._accepted_params = set(signature.parameters)
         try:
-            converter = converter_cls()
+            with self._in_applio_directory():
+                converter = converter_cls()
         except Exception as exc:
             raise ProviderError(
                 "Falha ao instanciar o conversor do Applio: "
@@ -186,7 +214,8 @@ class ApplioInferenceBackend:
         preload = getattr(converter, "get_vc", None)
         if preload is not None:
             try:
-                preload(model_path, 0)
+                with self._in_applio_directory():
+                    preload(model_path, 0)
             except Exception as exc:
                 self._converter = None
                 raise ProviderError(
@@ -259,13 +288,14 @@ class ApplioInferenceBackend:
                     for name, value in optional_kwargs.items()
                     if name in self._accepted_params
                 }
-                self._converter.convert_audio(
-                    audio_input_path=input_path,
-                    audio_output_path=output_path,
-                    model_path=self._model_path,
-                    index_path=self._index_path,
-                    **supported_kwargs,
-                )
+                with self._in_applio_directory():
+                    self._converter.convert_audio(
+                        audio_input_path=input_path,
+                        audio_output_path=output_path,
+                        model_path=self._model_path,
+                        index_path=self._index_path,
+                        **supported_kwargs,
+                    )
             except Exception as exc:
                 raise ProviderError(
                     f"A conversão RVC no Applio falhou: {exc}",

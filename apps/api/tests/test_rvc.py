@@ -5,6 +5,7 @@ instalação do Applio, uma GPU ou o ffmpeg.
 """
 
 import asyncio
+import os
 import threading
 import wave
 from io import BytesIO
@@ -389,6 +390,91 @@ def test_applio_backend_skips_filter_radius_when_unsupported(
     )
     assert converted == _make_wav_bytes()
     assert backend._converter.calls == [{"export_format": "WAV"}]
+
+
+# Imita o VoiceConverter real, que lê ``rvc/configs/48000.json`` por
+# caminho relativo: registra o diretório de trabalho na instanciação
+# e na conversão, para provar que o adaptador roda a partir do Applio.
+_FAKE_INFER_RECORDING_CWD = '''
+import os
+
+
+class VoiceConverter:
+    def __init__(self):
+        self.init_cwd = os.getcwd()
+        self.convert_cwds = []
+
+    def get_vc(self, weight_root, sid):
+        pass
+
+    def convert_audio(self, audio_input_path, audio_output_path,
+                      model_path, index_path, pitch=0,
+                      f0_method="rmvpe", index_rate=0.75,
+                      volume_envelope=1, protect=0.5,
+                      export_format="WAV"):
+        self.convert_cwds.append(os.getcwd())
+        with open(audio_input_path, "rb") as source:
+            data = source.read()
+        with open(audio_output_path, "wb") as target:
+            target.write(data)
+'''
+
+
+def test_applio_backend_runs_from_applio_directory(
+    tmp_path: Path, _model_files
+) -> None:
+    """Sem o diretório de trabalho no Applio, a instanciação falha com
+    ``No such file or directory: 'rvc/configs/48000.json'`` (Fedora,
+    2026-12-08); o adaptador precisa trocar o cwd e restaurá-lo."""
+    applio_path = _write_fake_applio(tmp_path, _FAKE_INFER_RECORDING_CWD)
+    model_path, index_path = _model_files
+    previous_cwd = os.getcwd()
+    backend = ApplioInferenceBackend(applio_path)
+    backend.load(model_path, index_path)
+    assert backend._converter.init_cwd == applio_path
+    assert os.getcwd() == previous_cwd
+    backend.convert_wav(_make_wav_bytes(), RVCConversionParams())
+    assert backend._converter.convert_cwds == [applio_path]
+    assert os.getcwd() == previous_cwd
+
+
+# Mesmo conversor falso do teste anterior, mas com a conversão
+# falhando: o diretório anterior precisa ser restaurado também
+# quando a operação falha (cenário da spec).
+_FAKE_INFER_FAILING_CONVERT = '''
+import os
+
+
+class VoiceConverter:
+    def __init__(self):
+        self.init_cwd = os.getcwd()
+
+    def get_vc(self, weight_root, sid):
+        pass
+
+    def convert_audio(self, audio_input_path, audio_output_path,
+                      model_path, index_path, pitch=0,
+                      f0_method="rmvpe", index_rate=0.75,
+                      volume_envelope=1, protect=0.5,
+                      export_format="WAV"):
+        raise RuntimeError("falha simulada na conversão")
+'''
+
+
+def test_applio_backend_restores_cwd_when_conversion_fails(
+    tmp_path: Path, _model_files
+) -> None:
+    """O diretório anterior é restaurado mesmo quando a conversão
+    falha — sem isso o processo ficaria 'preso' no diretório do
+    Applio após um erro."""
+    applio_path = _write_fake_applio(tmp_path, _FAKE_INFER_FAILING_CONVERT)
+    model_path, index_path = _model_files
+    previous_cwd = os.getcwd()
+    backend = ApplioInferenceBackend(applio_path)
+    backend.load(model_path, index_path)
+    with pytest.raises(ProviderError, match="conversão RVC no Applio falhou"):
+        backend.convert_wav(_make_wav_bytes(), RVCConversionParams())
+    assert os.getcwd() == previous_cwd
 
 
 def test_applio_backend_rejects_missing_applio_path() -> None:
