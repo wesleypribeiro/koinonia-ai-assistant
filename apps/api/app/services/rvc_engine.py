@@ -20,6 +20,13 @@ Atenção: importar o módulo do Applio exige as dependências dele
 (torch, librosa, soundfile etc.) no ambiente Python do backend — na
 prática, rodar o backend no ambiente Python do Applio no Fedora. Se a
 importação falhar, o erro é explícito e o provedor fica indisponível.
+
+A assinatura de ``convert_audio`` varia entre versões do Applio: a
+instalada no Fedora, por exemplo, não tem o parâmetro ``filter_radius``.
+Por isso os parâmetros opcionais só são enviados quando a assinatura
+verificada em carga os aceita; os quatro parâmetros de caminho são
+obrigatórios e a falta de qualquer um deles torna o provedor
+indisponível com erro explícito.
 """
 
 import asyncio
@@ -100,6 +107,8 @@ class ApplioInferenceBackend:
         self._converter = None
         self._model_path: str | None = None
         self._index_path: str | None = None
+        # Parâmetros aceitos pela assinatura verificada em load().
+        self._accepted_params: set[str] = set()
 
     @property
     def is_loaded(self) -> bool:
@@ -155,6 +164,10 @@ class ApplioInferenceBackend:
                 "do Applio difere da investigada.",
                 provider=PROVIDER_NAME,
             )
+        # Parâmetros opcionais só são enviados se a versão instalada os
+        # aceitar: a instalada no Fedora, por exemplo, não tem
+        # ``filter_radius`` — passá-lo sempre quebraria a conversão.
+        self._accepted_params = set(signature.parameters)
         try:
             converter = converter_cls()
         except Exception as exc:
@@ -232,18 +245,26 @@ class ApplioInferenceBackend:
             with open(input_path, "wb") as audio_file:
                 audio_file.write(wav_bytes)
             try:
+                optional_kwargs = {
+                    "pitch": params.pitch_shift,
+                    "f0_method": params.f0_method,
+                    "index_rate": params.index_rate,
+                    "volume_envelope": params.rms_mix_rate,
+                    "protect": params.protect,
+                    "filter_radius": params.filter_radius,
+                    "export_format": "WAV",
+                }
+                supported_kwargs = {
+                    name: value
+                    for name, value in optional_kwargs.items()
+                    if name in self._accepted_params
+                }
                 self._converter.convert_audio(
                     audio_input_path=input_path,
                     audio_output_path=output_path,
                     model_path=self._model_path,
                     index_path=self._index_path,
-                    pitch=params.pitch_shift,
-                    f0_method=params.f0_method,
-                    index_rate=params.index_rate,
-                    volume_envelope=params.rms_mix_rate,
-                    protect=params.protect,
-                    filter_radius=params.filter_radius,
-                    export_format="WAV",
+                    **supported_kwargs,
                 )
             except Exception as exc:
                 raise ProviderError(

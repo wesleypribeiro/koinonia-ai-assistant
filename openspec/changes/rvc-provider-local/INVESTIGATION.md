@@ -121,10 +121,13 @@ convert_audio(
    `f0_method="rmvpe"`, `index_rate=0.75`, `volume_envelope=1.0`,
    `protect=0.5`, `hop_length=128`, `split_audio=False`,
    `f0_autotune=False`, `clean_audio=False`, `export_format="WAV"` e
-   outros — todos compatíveis com o adaptador. **Pendente**: `filter_radius`
-   não aparece até a linha 217 e o adaptador o passa em toda conversão;
-   confirmar com `grep -n "filter_radius" <infer.py>` — se não existir,
-   o adaptador deve deixar de passá-lo.
+   outros — todos compatíveis com o adaptador. **Resolvido**: `grep -n
+   "filter_radius"` no arquivo inteiro não devolveu nada em 2026-12-08,
+   ou seja, a versão instalada NÃO tem o parâmetro. O adaptador passou
+   a enviar parâmetros opcionais somente quando a assinatura verificada
+   em carga os aceita (ver `ApplioInferenceBackend` em
+   `rvc_engine.py` e o teste
+   `test_applio_backend_skips_filter_radius_when_unsupported`).
 3. **Ambiente Python do Applio**: a pasta `env/` existe dentro de
    `Documentos/Dione/apps/Applio/` e é o candidato a venv com torch e as
    demais dependências — confirmar o interpretador com

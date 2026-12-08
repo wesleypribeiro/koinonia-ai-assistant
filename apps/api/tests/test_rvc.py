@@ -301,6 +301,7 @@ _FAKE_INFER = '''
 class VoiceConverter:
     def __init__(self):
         self.preloaded = []
+        self.calls = []
 
     def get_vc(self, weight_root, sid):
         self.preloaded.append(weight_root)
@@ -310,6 +311,37 @@ class VoiceConverter:
                       f0_method="rmvpe", index_rate=0.75,
                       volume_envelope=1, protect=0.5,
                       filter_radius=3, export_format="WAV", **kwargs):
+        self.calls.append({
+            "pitch": pitch, "f0_method": f0_method,
+            "index_rate": index_rate,
+            "volume_envelope": volume_envelope, "protect": protect,
+            "filter_radius": filter_radius,
+            "export_format": export_format,
+        })
+        with open(audio_input_path, "rb") as source:
+            data = source.read()
+        with open(audio_output_path, "wb") as target:
+            target.write(data)
+'''
+
+
+# Imita a versão instalada no Fedora: sem ``filter_radius`` e sem
+# ``**kwargs`` — passar o parâmetro levantaria TypeError.
+_FAKE_INFER_WITHOUT_FILTER_RADIUS = '''
+class VoiceConverter:
+    def __init__(self):
+        self.preloaded = []
+        self.calls = []
+
+    def get_vc(self, weight_root, sid):
+        self.preloaded.append(weight_root)
+
+    def convert_audio(self, audio_input_path, audio_output_path,
+                      model_path, index_path, pitch=0,
+                      f0_method="rmvpe", index_rate=0.75,
+                      volume_envelope=1, protect=0.5,
+                      export_format="WAV"):
+        self.calls.append({"export_format": export_format})
         with open(audio_input_path, "rb") as source:
             data = source.read()
         with open(audio_output_path, "wb") as target:
@@ -327,8 +359,36 @@ def test_applio_backend_loads_and_converts(tmp_path: Path, _model_files) -> None
         _make_wav_bytes(), RVCConversionParams()
     )
     assert converted == _make_wav_bytes()
+    assert backend._converter.calls == [
+        {
+            "pitch": 0,
+            "f0_method": "rmvpe",
+            "index_rate": 0.75,
+            "volume_envelope": 1,
+            "protect": 0.5,
+            "filter_radius": 3,
+            "export_format": "WAV",
+        }
+    ]
     backend.unload()
     assert not backend.is_loaded
+
+
+def test_applio_backend_skips_filter_radius_when_unsupported(
+    tmp_path: Path, _model_files
+) -> None:
+    """Versão instalada sem filter_radius: a conversão não o passa."""
+    applio_path = _write_fake_applio(
+        tmp_path, _FAKE_INFER_WITHOUT_FILTER_RADIUS
+    )
+    model_path, index_path = _model_files
+    backend = ApplioInferenceBackend(applio_path)
+    backend.load(model_path, index_path)
+    converted = backend.convert_wav(
+        _make_wav_bytes(), RVCConversionParams()
+    )
+    assert converted == _make_wav_bytes()
+    assert backend._converter.calls == [{"export_format": "WAV"}]
 
 
 def test_applio_backend_rejects_missing_applio_path() -> None:
