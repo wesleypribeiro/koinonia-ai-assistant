@@ -108,17 +108,21 @@ convert_audio(
 
 ## O que só pode ser confirmado no Fedora do Wesley
 
-1. **Caminho do código-fonte do Applio** (`RVC_APPLIO_PATH`): a pasta de
-   dados é `/home/wesleypribeiro/.config/Applio`, mas o código-fonte (que
-   contém `rvc/infer/infer.py`) fica onde ele instalou/clonou o Applio.
-   Localizar com:
-   `find ~ -maxdepth 4 -path "*rvc/infer/infer.py" 2>/dev/null`
+1. **Caminho do código-fonte do Applio** (`RVC_APPLIO_PATH`): confirmado
+   em 2026-12-08 — `/home/wesleypribeiro/Documentos/Dione/apps/Applio/applio`
+   (o diretório que contém `rvc/infer/infer.py`; a pasta de dados é
+   `/home/wesleypribeiro/.config/Applio`). A pasta `Applio/` também contém
+   `dione.json` e `env/`.
 2. **Assinatura exata** de `VoiceConverter.convert_audio` na versão
    instalada — o adaptador verifica em tempo de carga e falha com erro
-   explícito se os parâmetros esperados não existirem.
-3. **Ambiente Python do Applio**: confirmar qual interpretador/venv tem
-   torch e as demais dependências, para rodar o backend nele (ou
-   decidir pelo trabalhador persistente).
+   explícito se os parâmetros esperados não existirem. Verificar com:
+   `grep -n -A 12 "def convert_audio" ~/Documentos/Dione/apps/Applio/applio/rvc/infer/infer.py`.
+3. **Ambiente Python do Applio**: a pasta `env/` existe dentro de
+   `Documentos/Dione/apps/Applio/` e é o candidato a venv com torch e as
+   demais dependências — confirmar o interpretador com
+   `ls ~/Documentos/Dione/apps/Applio/env/bin/ | head -20` e
+   `~/Documentos/Dione/apps/Applio/env/bin/python --version`, para rodar
+   o backend nele (ou decidir pelo trabalhador persistente).
 4. **Modelo final**: o modelo de exemplo é o `Eric_Cartman_PTBR`
    (`.pth` em
    `/home/wesleypribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth`
