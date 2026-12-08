@@ -14,17 +14,17 @@ Depende de: `project-foundation`.
 
 Depende de: `project-foundation`, `voice-conversation-core`.
 
-## 3. `rvc-provider-colab`
+## 3. `rvc-provider-colab` — REMOVIDO em 2026-12-08
 
-`ColabRVCProvider` (experimental): integração com Google Colab somente por forma compatível com os termos de utilização da plataforma, sem mecanismos para contornar restrições do serviço. Não utilizar Modal, RunPod ou outros serviços externos de GPU.
-
-Depende de: `project-foundation`, `voice-conversation-core`, `rvc-provider-local` (como referência de contrato).
+Removido do desenvolvimento por decisão de Wesley em 2026-12-08: o provedor local já foi verificado funcionando no Fedora, e o Colab era experimental, sem caminho de integração confirmado como compatível com os termos de utilização da plataforma. Esta change não será implementada.
 
 ## 4. `voice-provider-selection`
 
-Seleção do provedor pela interface de configurações, pré-carregamento dos modelos de voz, conversão segmentada para reduzir a latência percebida e indicadores de processamento e latência. Tratamento de erros e indisponibilidade dos provedores.
+Seleção do provedor pela interface de configurações, pré-carregamento dos modelos de voz, conversão segmentada para reduzir a latência percebida e indicadores de processamento e latência. Tratamento de erros e indisponibilidade do provedor local.
 
-Depende de: `rvc-provider-local`, `rvc-provider-colab`.
+Depende de: `rvc-provider-local`.
+
+> Com um único provedor (local), a seleção em si fica trivial; a change mantém o pré-carregamento, a conversão segmentada, os indicadores de latência e o tratamento de erros para o provedor local.
 
 ## 5. `jarvis-interface`
 
@@ -34,13 +34,13 @@ Depende de: `voice-conversation-core`, `voice-provider-selection`.
 
 ## 6. `benchmark-validation`
 
-Validação dos benchmarks existentes com entradas diferentes (não repetir o mesmo áudio), medindo primeira conversão e média aquecida em local (CPU, Fedora) e no Colab (GPU T4), sem inventar resultados.
+Validação dos benchmarks existentes com entradas diferentes (não repetir o mesmo áudio), medindo primeira conversão e média aquecida no local (CPU, Fedora), sem inventar resultados.
 
-Referência histórica a validar, não meta:
+Referência histórica, não meta — os números do Colab permanecem apenas como referência histórica e não serão validados, pois o provedor Colab foi removido do desenvolvimento em 2026-12-08:
 - Local: primeira 18,34 s; média aquecida 5,40 s (CPU, 4 threads, áudio de ~5 s).
 - Colab: primeira 8,01 s; média aquecida 0,34 s (NVIDIA T4, áudio de ~5 s).
 
-Depende de: `rvc-provider-local`, `rvc-provider-colab`.
+Depende de: `rvc-provider-local`.
 
 ## 7. `reels-recording`
 
