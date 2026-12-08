@@ -27,6 +27,12 @@ def post_synthesize(request: SynthesisRequest) -> Response:
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail=exc.message) from exc
     headers = {"X-Koinonia-RVC": result.rvc_status}
+    if result.rvc_status == "converted":
+        headers["X-Koinonia-RVC-Segments"] = str(result.segments)
+        if result.total_rvc_seconds is not None:
+            headers["X-Koinonia-RVC-Seconds"] = (
+                f"{result.total_rvc_seconds:.2f}"
+            )
     return Response(
         content=result.audio_bytes,
         media_type=result.media_type,

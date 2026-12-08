@@ -30,6 +30,10 @@ class SynthesisResult:
     rvc_detail: str | None = None
     # "audio/mpeg" (síntese original) ou "audio/wav" (RVC).
     media_type: str = "audio/mpeg"
+    # Segmentação da conversão (ver audio_pipeline).
+    segments: int = 1
+    segment_durations_seconds: tuple[float, ...] = ()
+    total_rvc_seconds: float | None = None
 
 
 def synthesize_speech(
@@ -70,4 +74,7 @@ def synthesize_speech(
         rvc_status=pipeline_result.rvc_status,
         rvc_detail=pipeline_result.rvc_detail,
         media_type=pipeline_result.media_type,
+        segments=pipeline_result.segments,
+        segment_durations_seconds=pipeline_result.segment_durations_seconds,
+        total_rvc_seconds=pipeline_result.total_rvc_seconds,
     )

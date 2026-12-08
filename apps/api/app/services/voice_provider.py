@@ -35,6 +35,11 @@ class RVCConversionResult:
     # Áudio convertido é WAV, reproduzível no navegador.
     media_type: str = "audio/wav"
     model_name: str | None = None
+    # Segmentação (ver audio_segments): 1 quando o áudio é menor que
+    # o limite de segmento; mais de 1 quando foi dividido.
+    segments: int = 1
+    # Duração medida de cada conversão de segmento, em segundos.
+    segment_durations_seconds: tuple[float, ...] = ()
 
 
 class VoiceProvider(Protocol):
@@ -165,6 +170,9 @@ def build_local_rvc_provider(settings) -> LocalRVCProvider:
             model_path=model_path,
             index_path=index_path,
             applio_path=settings.rvc_applio_path,
+            max_segment_seconds=getattr(
+                settings, "rvc_segment_seconds", 10
+            ),
         )
         engine.load()
     except (FileNotFoundError, PermissionError, ProviderError) as exc:

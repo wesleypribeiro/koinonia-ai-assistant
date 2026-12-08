@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Iterator, Protocol
 
 from app.services.audio_format import decode_mp3_to_wav, validate_wav
+from app.services.audio_segments import concatenate_wav, split_wav
 from app.services.errors import ProviderError
 from app.services.rvc_params import RVCConversionParams
 from app.services.voice_provider import PROVIDER_NAME, RVCConversionResult
@@ -330,6 +331,7 @@ class PersistentRVCEngine:
         applio_path: str | None = None,
         backend: RVCInferenceBackend | None = None,
         decode_audio=decode_mp3_to_wav,
+        max_segment_seconds: float = 10,
     ) -> None:
         self._model_path = model_path
         self._index_path = index_path
@@ -337,6 +339,11 @@ class PersistentRVCEngine:
         self._validate_model_file(index_path)
         self._backend = backend or ApplioInferenceBackend(applio_path)
         self._decode_audio = decode_audio
+        if max_segment_seconds <= 0:
+            raise ValueError(
+                "Duração máxima do segmento deve ser maior que zero."
+            )
+        self._max_segment_seconds = max_segment_seconds
         self._lock = threading.Lock()
         self._is_loaded = False
         self._load_count = 0
@@ -403,7 +410,10 @@ class PersistentRVCEngine:
 
         Uma conversão por vez (o lock serializa); o mesmo motor e o
         mesmo backend são reutilizados entre conversões, sem novo
-        processo. A duração medida cobre decodificação + inferência.
+        processo. Áudios longos são divididos em segmentos de no
+        máximo ``max_segment_seconds`` antes da conversão e os trechos
+        convertidos são concatenados em um único WAV. A duração medida
+        cobre decodificação + inferência de todos os segmentos.
         """
         if not audio_bytes:
             raise ValueError("Áudio vazio: não é possível converter.")
@@ -417,16 +427,61 @@ class PersistentRVCEngine:
         with self._lock:
             started = time.monotonic()
             wav_bytes = self._decode_audio(audio_bytes)
-            converted = self._backend.convert_wav(wav_bytes, params)
-            validate_wav(converted)
+            segments = split_wav(wav_bytes, self._max_segment_seconds)
+            converted_chunks = []
+            durations = []
+            for segment in segments:
+                result = self._convert_wav_locked(segment, params)
+                converted_chunks.append(result.audio_bytes)
+                durations.append(result.duration_seconds)
             duration = time.monotonic() - started
-            self._conversion_count += 1
             self._last_conversion_duration_seconds = duration
             return RVCConversionResult(
-                audio_bytes=converted,
+                audio_bytes=concatenate_wav(converted_chunks),
                 duration_seconds=duration,
                 model_name=self.model_name,
+                segments=len(segments),
+                segment_durations_seconds=tuple(durations),
             )
+
+    def convert_wav(
+        self, wav_bytes: bytes, params: RVCConversionParams
+    ) -> RVCConversionResult:
+        """Converte um único WAV já decodificado (16 kHz mono).
+
+        Usado para um trecho da conversão segmentada; para o áudio
+        completo, use ``convert``.
+        """
+        if not wav_bytes:
+            raise ValueError("Áudio vazio: não é possível converter.")
+        if not self._is_loaded:
+            raise ProviderError(
+                "Motor RVC não carregado: o modelo não foi "
+                "pré-carregado na inicialização.",
+                provider=PROVIDER_NAME,
+            )
+        params.validate()
+        with self._lock:
+            return self._convert_wav_locked(wav_bytes, params)
+
+    def _convert_wav_locked(
+        self, wav_bytes: bytes, params: RVCConversionParams
+    ) -> RVCConversionResult:
+        """Converte um WAV com o backend; assume o lock já adquirido."""
+        started = time.monotonic()
+        validate_wav(wav_bytes)
+        converted = self._backend.convert_wav(wav_bytes, params)
+        validate_wav(converted)
+        duration = time.monotonic() - started
+        self._conversion_count += 1
+        self._last_conversion_duration_seconds = duration
+        return RVCConversionResult(
+            audio_bytes=converted,
+            duration_seconds=duration,
+            model_name=self.model_name,
+            segments=1,
+            segment_durations_seconds=(duration,),
+        )
 
     async def convert_async(
         self, audio_bytes: bytes, params: RVCConversionParams

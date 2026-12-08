@@ -8,6 +8,11 @@ class RVCHealthStatus(BaseModel):
 
     available: bool
     reason: str | None = None
+    # Nome do provedor ("rvc-local"); ``None`` sem provedor.
+    provider: str | None = None
+    # Nome do modelo carregado (stem do .pth); ``None`` sem provedor
+    # disponível. A tela de status do provedor exibe este campo.
+    model: str | None = None
 
 
 class HealthResponse(BaseModel):

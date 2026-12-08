@@ -39,6 +39,12 @@ class AudioPipelineResult:
     rvc_detail: str | None = None
     # MP3 original da síntese; WAV quando o RVC converteu.
     media_type: str = "audio/mpeg"
+    # Segmentação (ver audio_segments): 1 quando não houve divisão.
+    segments: int = 1
+    # Duração medida de cada conversão de segmento, em segundos.
+    segment_durations_seconds: tuple[float, ...] = ()
+    # Duração total medida da conversão (decodificação + inferência).
+    total_rvc_seconds: float | None = None
 
 
 def process_synthesized_audio(
@@ -79,4 +85,7 @@ def process_synthesized_audio(
         RVC_STATUS_CONVERTED,
         None,
         result.media_type,
+        segments=result.segments,
+        segment_durations_seconds=result.segment_durations_seconds,
+        total_rvc_seconds=result.duration_seconds,
     )

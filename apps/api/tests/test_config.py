@@ -47,6 +47,20 @@ def test_valid_app_env_loads_settings() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_invalid_segment_seconds_fails_explicitly() -> None:
+    env = {**os.environ, "APP_ENV": "test", "RVC_SEGMENT_SECONDS": "0"}
+    result = _run_import_with_env(env)
+    assert result.returncode != 0
+    assert "RVC_SEGMENT_SECONDS" in result.stderr
+
+
+def test_non_numeric_segment_seconds_fails_explicitly() -> None:
+    env = {**os.environ, "APP_ENV": "test", "RVC_SEGMENT_SECONDS": "dez"}
+    result = _run_import_with_env(env)
+    assert result.returncode != 0
+    assert "RVC_SEGMENT_SECONDS" in result.stderr
+
+
 def test_dotenv_file_supplies_missing_app_env() -> None:
     """O ``.env`` de apps/api é lido: sem ele, o backend documentado
     no README só subia com as variáveis passadas inline no comando

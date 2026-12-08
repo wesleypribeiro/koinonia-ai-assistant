@@ -101,6 +101,23 @@ class Settings:
             raise RuntimeError(
                 f"Configuração RVC inválida: {exc}"
             ) from exc
+        # Duração máxima de cada segmento da conversão RVC (ver
+        # audio_segments.py): áudios longos são divididos em trechos
+        # antes da conversão, para limitar cada chamada ao Applio.
+        try:
+            self.rvc_segment_seconds = int(
+                os.environ.get("RVC_SEGMENT_SECONDS", "10")
+            )
+        except ValueError as exc:
+            raise RuntimeError(
+                "Configuração RVC inválida: RVC_SEGMENT_SECONDS deve "
+                f"ser um número inteiro: {exc}"
+            ) from exc
+        if not 1 <= self.rvc_segment_seconds <= 60:
+            raise RuntimeError(
+                "Configuração RVC inválida: RVC_SEGMENT_SECONDS deve "
+                "estar entre 1 e 60."
+            )
 
 
 def get_settings() -> Settings:

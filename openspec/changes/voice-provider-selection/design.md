@@ -35,9 +35,9 @@ Ver `proposal.md` — Why. Estado atual: `rvc-provider-local` e `dotenv-e-rvc-cw
 - Polling a cada N segundos — rejeitado: o estado muda raramente; polling adiciona requisições contínuas sem benefício.
 - Mostrar o status dentro do `ChatConversation` — rejeitado: mistura a orquestração da conversa com a exibição de estado do provedor; um componente próprio é testável isoladamente.
 
-### 2. Campo `rvc.model` aditivo no `/health`, a partir do motor já carregado
+### 2. Campos `rvc.provider` e `rvc.model` aditivos no `/health`, a partir do provedor já carregado
 
-**Decisão:** `RVCHealthStatus` ganha o campo opcional `model: str | None = None`, preenchido em `get_health_status` com `provider.engine.model_name` quando o provedor está disponível. Sem provedor ou com provedor indisponível, o campo é `null`.
+**Decisão:** `RVCHealthStatus` ganha os campos opcionais `provider: str | None = None` (nome do provedor, `rvc-local`, quando há provedor configurado) e `model: str | None = None`, preenchido em `get_health_status` com `provider.engine.model_name` quando o provedor está disponível. Sem provedor ou com provedor indisponível, o campo `model` é `null`.
 
 **Racional:** o nome do modelo já existe no motor (`PersistentRVCEngine.model_name`, o stem do `.pth`); expô-lo é só leitura, sem lógica nova. Campo aditivo não quebra o contrato atual do `/health`.
 

@@ -4,7 +4,7 @@
 
 ### Requirement: Saúde do provedor expõe o modelo carregado
 
-O sistema SHALL expor no `GET /health`, no campo `rvc.model`, o nome do modelo RVC carregado quando o provedor local está disponível, e `null` quando não está.
+O sistema SHALL expor no `GET /health`, no campo `rvc.model`, o nome do modelo RVC carregado quando o provedor local está disponível, e `null` quando não está. O campo `rvc.provider` SHALL trazer o nome do provedor (`rvc-local`) quando houver provedor configurado, e `null` quando não houver.
 
 #### Scenario: Provedor disponível expõe o modelo
 

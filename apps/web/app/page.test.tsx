@@ -1,19 +1,49 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
 describe("Home", () => {
-  it("renderiza o título do projeto", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          service: "koinonia-ai-assistant",
+          environment: "test",
+          rvc: {
+            available: true,
+            reason: null,
+            provider: "rvc-local",
+            model: "Eric_Cartman_PTBR",
+          },
+        }),
+      })),
+    );
+  });
+  it("renderiza o título do projeto", async () => {
     render(<Home />);
     expect(
       screen.getByRole("heading", { name: "Koinonia AI Assistant" }),
     ).toBeInTheDocument();
+    // Aguarda a consulta assíncrona do status do provedor terminar.
+    await screen.findByText("rvc-local");
   });
 
-  it("exibe a URL do backend configurada", () => {
+  it("exibe a URL do backend configurada", async () => {
     render(<Home />);
     expect(
       screen.getByText("http://localhost:8000", { selector: "code" }),
     ).toBeInTheDocument();
+    // Aguarda a consulta assíncrona do status do provedor terminar.
+    await screen.findByText("rvc-local");
+  });
+
+  it("exibe o status do provedor de voz", async () => {
+    render(<Home />);
+    expect(await screen.findByText("rvc-local")).toBeInTheDocument();
+    expect(screen.getByText("Eric_Cartman_PTBR")).toBeInTheDocument();
   });
 });

@@ -8,10 +8,17 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatConversation from "./ChatConversation";
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: {
+      get: (name: string) => headers[name.toLowerCase()] ?? null,
+    } as Headers,
     json: async () => body,
     blob: async () => new Blob(["FAKE"], { type: "audio/mpeg" }),
   } as Response;
@@ -78,14 +85,22 @@ describe("ChatConversation", () => {
     act(() => {
       MockAudio.instances[0].onended?.();
     });
+    // A conclusão da reprodução é assíncrona: aguarda o status voltar
+    // a "idle" antes de enviar a próxima mensagem.
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
   }
 
-  async function sendText(text: string): Promise<void> {
+  async function sendText(
+    text: string,
+    expectedReply = "Olá! Tudo bem?",
+  ): Promise<void> {
     fireEvent.change(screen.getByLabelText("Mensagem"), {
       target: { value: text },
     });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    await screen.findByText("Olá! Tudo bem?");
+    await screen.findByText(expectedReply);
   }
 
   it("envia mensagem de texto e exibe a resposta", async () => {
@@ -121,9 +136,84 @@ describe("ChatConversation", () => {
   it("mostra o estado de fala e reproduz o áudio da resposta", async () => {
     render(<ChatConversation />);
     await sendText("Oi");
-    expect(screen.getByRole("status")).toHaveTextContent("Falando…");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Falando (parte 1 de 1)…",
+    );
     expect(MockAudio.instances).toHaveLength(1);
     expect(MockAudio.instances[0].play).toHaveBeenCalled();
+  });
+
+  it("reproduz respostas longas em trechos e mostra a latência", async () => {
+    const longReply =
+      "Esta é a primeira frase da resposta, longa o suficiente para ocupar um trecho. " +
+      "Esta é a segunda frase da resposta, também longa o suficiente para o mesmo trecho. " +
+      "Esta é a terceira frase da resposta, que vai para o trecho seguinte da reprodução.";
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/chat")) {
+          return jsonResponse({ reply: longReply });
+        }
+        if (String(url).endsWith("/synthesize")) {
+          return jsonResponse({}, 200, {
+            "x-koinonia-rvc": "converted",
+            "x-koinonia-rvc-segments": "2",
+            "x-koinonia-rvc-seconds": "1.20",
+          });
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    await sendText("Oi", longReply);
+    await waitFor(() => expect(MockAudio.instances.length).toBe(1));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Falando (parte 1 de 2)…",
+    );
+    expect(
+      screen.getByText(/Parte 1 de 2 · síntese .* · RVC 1.2 s/),
+    ).toBeInTheDocument();
+    const synthesizeCalls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => (url as string).endsWith("/synthesize"));
+    expect(synthesizeCalls()).toHaveLength(1);
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    await waitFor(() => expect(MockAudio.instances.length).toBe(2));
+    expect(synthesizeCalls()).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Falando (parte 2 de 2)…",
+    );
+    act(() => {
+      MockAudio.instances[1].onended?.();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("avisa que a voz personalizada está indisponível e toca o áudio original", async () => {
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/chat")) {
+          return jsonResponse({ reply: "Olá! Tudo bem?" });
+        }
+        if (String(url).endsWith("/synthesize")) {
+          return jsonResponse({}, 200, { "x-koinonia-rvc": "unavailable" });
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    await sendText("Oi");
+    await waitFor(() => expect(MockAudio.instances.length).toBe(1));
+    expect(
+      screen.getByText(
+        "Voz personalizada indisponível no momento — usando a voz padrão.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument();
   });
 
   it("grava áudio, transcreve e envia a transcrição como mensagem", async () => {

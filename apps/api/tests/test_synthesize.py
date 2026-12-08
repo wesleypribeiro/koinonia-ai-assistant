@@ -83,6 +83,28 @@ def test_synthesize_endpoint_returns_audio(monkeypatch) -> None:
     assert response.content == b"FAKE-MP3"
 
 
+def test_synthesize_endpoint_reports_segments_and_duration(monkeypatch) -> None:
+    """Conversão segmentada: os cabeçalhos informam os trechos e a duração."""
+    from app.services.speech import SynthesisResult
+
+    monkeypatch.setattr(
+        "app.routers.synthesize.synthesize_speech",
+        lambda **kwargs: SynthesisResult(
+            audio_bytes=b"FAKE-WAV",
+            rvc_status="converted",
+            media_type="audio/wav",
+            segments=3,
+            segment_durations_seconds=(0.5, 0.6, 0.4),
+            total_rvc_seconds=1.5,
+        ),
+    )
+    response = client.post("/synthesize", json={"text": "Olá, tudo bem?"})
+    assert response.status_code == 200
+    assert response.headers["x-koinonia-rvc"] == "converted"
+    assert response.headers["x-koinonia-rvc-segments"] == "3"
+    assert response.headers["x-koinonia-rvc-seconds"] == "1.50"
+
+
 def test_synthesize_endpoint_returns_503_when_provider_fails(monkeypatch) -> None:
     def _fail(**kwargs):
         raise ProviderError("indisponível", provider="edge-tts")

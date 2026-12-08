@@ -1,15 +1,23 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   ApiError,
+  fetchHealthStatus,
   sendChatMessage,
   synthesizeSpeech,
   transcribeAudio,
 } from "./api";
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: {
+      get: (name: string) => headers[name.toLowerCase()] ?? null,
+    } as Headers,
     json: async () => body,
     blob: async () => new Blob(["FAKE"], { type: "audio/mpeg" }),
   } as Response;
@@ -63,11 +71,56 @@ describe("api do backend de conversa", () => {
     expect(init.body).toBeInstanceOf(FormData);
   });
 
-  it("devolve o blob de áudio da síntese", async () => {
+  it("devolve o blob de áudio da síntese com os metadados do RVC", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({}, 200, {
+        "x-koinonia-rvc": "converted",
+        "x-koinonia-rvc-segments": "3",
+        "x-koinonia-rvc-seconds": "1.50",
+      }),
+    );
+    const result = await synthesizeSpeech("Olá, tudo bem?");
+    expect(result.audio).toBeInstanceOf(Blob);
+    expect(result.audio.type).toBe("audio/mpeg");
+    expect(result.rvcStatus).toBe("converted");
+    expect(result.segments).toBe(3);
+    expect(result.rvcSeconds).toBe(1.5);
+  });
+
+  it("devolve valores padrão quando os cabeçalhos do RVC não existem", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 200));
-    const blob = await synthesizeSpeech("Olá, tudo bem?");
-    expect(blob).toBeInstanceOf(Blob);
-    expect(blob.type).toBe("audio/mpeg");
+    const result = await synthesizeSpeech("Olá, tudo bem?");
+    expect(result.rvcStatus).toBe("disabled");
+    expect(result.segments).toBe(1);
+    expect(result.rvcSeconds).toBeNull();
+  });
+
+  it("consulta a saúde do backend e devolve o estado do RVC", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        status: "ok",
+        service: "koinonia-ai-assistant",
+        environment: "test",
+        rvc: {
+          available: true,
+          reason: null,
+          provider: "rvc-local",
+          model: "Eric_Cartman_PTBR",
+        },
+      }),
+    );
+    const health = await fetchHealthStatus();
+    expect(health.rvc.available).toBe(true);
+    expect(health.rvc.provider).toBe("rvc-local");
+    expect(health.rvc.model).toBe("Eric_Cartman_PTBR");
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "http://localhost:8000/health",
+    );
+  });
+
+  it("rejeita resposta de saúde em formato inesperado", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ status: "ok" }));
+    await expect(fetchHealthStatus()).rejects.toThrow(ApiError);
   });
 
   it("transforma erro da síntese em ApiError", async () => {

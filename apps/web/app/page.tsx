@@ -1,4 +1,5 @@
 import ChatConversation from "@/components/ChatConversation";
+import ProviderStatus from "@/components/ProviderStatus";
 import { config } from "@/lib/config";
 
 /**
@@ -16,6 +17,7 @@ export default function Home() {
       <p className="max-w-md text-center text-lg leading-8 text-zinc-600 dark:text-zinc-400">
         Converse por texto ou voz, em português brasileiro.
       </p>
+      <ProviderStatus />
       <ChatConversation />
       <p className="text-sm text-zinc-500 dark:text-zinc-500">
         Backend: <code>{config.NEXT_PUBLIC_API_URL}</code>

@@ -8,6 +8,7 @@ import {
   transcribeAudio,
   type ChatMessage,
 } from "@/lib/api";
+import { splitReplyIntoSegments } from "@/lib/sentences";
 
 /**
  * Interface de conversa por texto e voz (change voice-conversation-core).
@@ -33,27 +34,65 @@ export default function ChatConversation() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [voiceWarning, setVoiceWarning] = useState<string | null>(null);
+  const [rvcNotice, setRvcNotice] = useState<string | null>(null);
+  const [latency, setLatency] = useState<string | null>(null);
+  const [speechPart, setSpeechPart] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
 
   const busy = status !== "idle";
 
+  async function playAudioBlob(blob: Blob): Promise<void> {
+    const url = URL.createObjectURL(blob);
+    try {
+      const audio = new Audio(url);
+      const ended = new Promise<void>((resolve) => {
+        audio.onended = () => resolve();
+      });
+      await audio.play();
+      await ended;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function playReplyAudio(reply: string): Promise<void> {
+    const segments = splitReplyIntoSegments(reply);
     setStatus("speaking");
     try {
-      const audioBlob = await synthesizeSpeech(reply);
-      const url = URL.createObjectURL(audioBlob);
-      const audio = new Audio(url);
-      audio.onended = () => {
-        setStatus("idle");
-        URL.revokeObjectURL(url);
-      };
-      await audio.play();
+      for (let index = 0; index < segments.length; index += 1) {
+        setSpeechPart({ current: index + 1, total: segments.length });
+        const started = performance.now();
+        const result = await synthesizeSpeech(segments[index]);
+        const synthesisSeconds = (performance.now() - started) / 1000;
+        setLatency(
+          `Parte ${index + 1} de ${segments.length} · síntese ` +
+            `${synthesisSeconds.toFixed(1)} s` +
+            (result.rvcSeconds !== null
+              ? ` · RVC ${result.rvcSeconds.toFixed(1)} s ` +
+                `(${result.segments} ${result.segments === 1 ? "segmento" : "segmentos"})`
+              : ""),
+        );
+        if (
+          result.rvcStatus === "unavailable" ||
+          result.rvcStatus === "disabled"
+        ) {
+          setRvcNotice(
+            "Voz personalizada indisponível no momento — usando a voz padrão.",
+          );
+        }
+        await playAudioBlob(result.audio);
+      }
     } catch {
       setVoiceWarning(
         "Voz indisponível no momento: a resposta está apenas em texto.",
       );
+    } finally {
+      setSpeechPart(null);
       setStatus("idle");
     }
   }
@@ -69,6 +108,8 @@ export default function ChatConversation() {
     setInput("");
     setError(null);
     setVoiceWarning(null);
+    setRvcNotice(null);
+    setLatency(null);
     setStatus("processing");
     try {
       const reply = await sendChatMessage(history, trimmed);
@@ -95,6 +136,8 @@ export default function ChatConversation() {
     }
     setError(null);
     setVoiceWarning(null);
+    setRvcNotice(null);
+    setLatency(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -139,8 +182,13 @@ export default function ChatConversation() {
     <section aria-label="Conversa com a assistente">
       {status !== "idle" && (
         <p role="status" className="text-sm text-zinc-500 dark:text-zinc-400">
-          {STATUS_LABEL[status]}
+          {status === "speaking" && speechPart !== null
+            ? `Falando (parte ${speechPart.current} de ${speechPart.total})…`
+            : STATUS_LABEL[status]}
         </p>
+      )}
+      {latency !== null && status === "speaking" && (
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{latency}</p>
       )}
 
       <ol className="flex w-full max-w-2xl flex-col gap-3">
@@ -171,6 +219,11 @@ export default function ChatConversation() {
       {voiceWarning !== null && (
         <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">
           {voiceWarning}
+        </p>
+      )}
+      {rvcNotice !== null && (
+        <p className="text-sm text-amber-600 dark:text-amber-400">
+          {rvcNotice}
         </p>
       )}
 

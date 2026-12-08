@@ -2,7 +2,7 @@
 
 Assistente pessoal de inteligência artificial com voz personalizada, treinada com um modelo RVC no Applio. O objetivo inicial é produzir um Reels para as redes sociais da Koinonia Dev, demonstrando capacidades de desenvolvimento de software e inteligência artificial.
 
-> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, arquivada em 2026-12-08). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. Verificação de ponta a ponta com o modelo real concluída no Fedora em 2026-12-08 (ver "Voz personalizada (RVC local)"). Interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
+> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, arquivada em 2026-12-08) **+ seleção de provedor de voz** (change OpenSpec `voice-provider-selection`, implementada em 2026-12-08, aguardando verificação no Fedora). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. A página inicial exibe o status do provedor (nome, modelo carregado e disponibilidade), as respostas longas são reproduzidas em trechos por frase, com indicadores de latência, e a conversão RVC é segmentada no backend. Verificação de ponta a ponta com o modelo real concluída no Fedora em 2026-12-08 (ver "Voz personalizada (RVC local)"). Interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
 
 ## Pré-requisitos
 
@@ -59,6 +59,7 @@ cp apps/api/.env.example apps/api/.env
 | `RVC_RMS_MIX_RATE` | `apps/api` | Não (padrão: `1`) | Taxa de mistura RMS — `volume_envelope` do Applio (0.0 a 1.0) |
 | `RVC_PROTECT` | `apps/api` | Não (padrão: `0.5`) | Proteção de consoantes sonoras (0.0 a 0.5) |
 | `RVC_FILTER_RADIUS` | `apps/api` | Não (padrão: `3`) | Raio do filtro de suavização (0 a 7) |
+| `RVC_SEGMENT_SECONDS` | `apps/api` | Não (padrão: `10`, válido de 1 a 60) | Duração máxima de cada segmento da conversão RVC, em segundos; áudios longos são divididos em trechos antes da conversão e concatenados depois |
 
 Sem `APP_ENV`, o backend não inicia e falha com `RuntimeError` identificando a variável ausente. Valores de parâmetros RVC fora do intervalo também falham na inicialização com `RuntimeError` explícito.
 
@@ -75,6 +76,8 @@ O áudio da síntese passa pelo ponto de extensão (`apps/api/app/services/audio
 - Áudio de teste: `/home/wesleypribeiro/benchmark-rvc/entrada.wav` (grafia confirmada pelo Wesley em 2026-12-08).
 
 **Comportamento de fallback:** sem modelo configurado, ou com arquivos ausentes, o backend sobe normalmente, `GET /health` mostra `rvc.available: false` com o motivo, e `POST /synthesize` devolve o áudio original da síntese com o cabeçalho `X-Koinonia-RVC: unavailable` (ou `disabled`). Com o RVC ativo, a resposta é WAV e o cabeçalho é `X-Koinonia-RVC: converted`. Desativar o RVC é só remover as variáveis `RVC_*` da configuração.
+
+**Tela de status, segmentação e latência (change `voice-provider-selection`):** a página inicial exibe o status do provedor de voz — nome (`rvc-local`), modelo carregado e disponibilidade, com o motivo explícito quando indisponível — consultando o `GET /health` (campos `rvc.provider` e `rvc.model`), com botão de atualização manual. Áudios longos da síntese são divididos em trechos de no máximo `RVC_SEGMENT_SECONDS` segundos antes da conversão RVC e concatenados em um único WAV; a resposta do `POST /synthesize` informa `X-Koinonia-RVC-Segments` (quantidade de trechos) e `X-Koinonia-RVC-Seconds` (duração total medida da conversão). No navegador, a resposta do LLM é dividida em frases e cada trecho é sintetizado e reproduzido em sequência — o primeiro trecho começa a tocar sem esperar a resposta inteira — com o indicador de latência de cada trecho (tempo de síntese medido no navegador e duração RVC do backend). Quando o áudio volta com a voz padrão porque o provedor está indisponível, a interface avisa e a conversa continua intacta.
 
 **Verificação de ponta a ponta no Fedora (2026-12-08, tarefa 3.4):** com o modelo de exemplo `Eric_Cartman_PTBR`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` retornou HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes, nas duas chamadas — 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo Edge TTS). O áudio foi confirmado com a voz do modelo. Na época, o comando exigia as variáveis inline e a execução a partir da pasta do código do Applio com `--app-dir` (o backend não lia o `.env` e o `VoiceConverter` lê `rvc/configs/48000.json` por caminho relativo).
 
@@ -99,10 +102,10 @@ O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior in
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/health` | Estado do serviço, incluindo `rvc: { available, reason }` |
+| `GET` | `/health` | Estado do serviço, incluindo `rvc: { available, reason, provider, model }` |
 | `POST` | `/chat` | `{ message, history }` → `{ reply }` (LLM, sem streaming) |
 | `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }` |
-| `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro, ou WAV com a voz RVC quando o provedor local está ativo (cabeçalho `X-Koinonia-RVC: converted \| unavailable \| disabled`) |
+| `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro, ou WAV com a voz RVC quando o provedor local está ativo (cabeçalho `X-Koinonia-RVC: converted \| unavailable \| disabled`; quando convertido, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds` informam os trechos e a duração medida da conversão) |
 
 O fluxo de voz é: gravação no navegador → `POST /transcribe` → `POST /chat` → `POST /synthesize` → reprodução. O áudio da síntese passa por um ponto de extensão explícito (`apps/api/app/services/audio_pipeline.py`), onde a camada RVC converte o áudio com a voz personalizada quando o provedor local está disponível, sem mudar o contrato. Falha em um provedor não apaga a conversa: a resposta em texto continua visível se a voz falhar, e a mensagem do usuário permanece se o LLM falhar.
 
