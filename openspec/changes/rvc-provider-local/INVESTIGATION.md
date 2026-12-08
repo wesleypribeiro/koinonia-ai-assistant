@@ -115,8 +115,16 @@ convert_audio(
    `dione.json` e `env/`.
 2. **Assinatura exata** de `VoiceConverter.convert_audio` na versão
    instalada — o adaptador verifica em tempo de carga e falha com erro
-   explícito se os parâmetros esperados não existirem. Verificar com:
-   `grep -n -A 12 "def convert_audio" ~/Documentos/Dione/apps/Applio/applio/rvc/infer/infer.py`.
+   explícito se os parâmetros esperados não existirem. Verificado em
+   2026-12-08 (linhas 193-217 do `infer.py`): aceita `audio_input_path`,
+   `audio_output_path`, `model_path`, `index_path`, `pitch=0`,
+   `f0_method="rmvpe"`, `index_rate=0.75`, `volume_envelope=1.0`,
+   `protect=0.5`, `hop_length=128`, `split_audio=False`,
+   `f0_autotune=False`, `clean_audio=False`, `export_format="WAV"` e
+   outros — todos compatíveis com o adaptador. **Pendente**: `filter_radius`
+   não aparece até a linha 217 e o adaptador o passa em toda conversão;
+   confirmar com `grep -n "filter_radius" <infer.py>` — se não existir,
+   o adaptador deve deixar de passá-lo.
 3. **Ambiente Python do Applio**: a pasta `env/` existe dentro de
    `Documentos/Dione/apps/Applio/` e é o candidato a venv com torch e as
    demais dependências — confirmar o interpretador com
