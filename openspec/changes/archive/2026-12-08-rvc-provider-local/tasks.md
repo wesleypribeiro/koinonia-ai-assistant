@@ -18,7 +18,13 @@
 - [x] 3.1 Implementar o `LocalRVCProvider` com validação de parâmetros de conversão e registro da duração de cada conversão, e verificar com testes com mocks do motor, incluindo parâmetro inválido
 - [x] 3.2 Ligar o provedor local ao ponto de extensão do pipeline de áudio, mantendo o áudio original quando o provedor está indisponível, e verificar com testes que a síntese sem provedor continua audível e com provedor converte o áudio
 - [x] 3.3 Cobrir o provedor e o motor com testes Pytest com mocks do motor de inferência, sem exigir modelo real, Applio ou GPU, e verificar executando a suíte do backend
-- [ ] 3.4 Verificar de ponta a ponta com o modelo real autorizado e um áudio de teste, e verificar que a resposta é reproduzida com a voz do modelo, registrando a duração observada sem inventar valores
+- [x] 3.4 Verificar de ponta a ponta com o modelo real autorizado e um áudio de teste, e verificar que a resposta é reproduzida com a voz do modelo, registrando a duração observada sem inventar valores
+
+  Verificado em 2026-12-08 no Fedora do Wesley, com o modelo de exemplo `Eric_Cartman_PTBR`:
+  - `GET /health`: `rvc.available: true` (modelo pré-carregado; o log mostra `Using HiFi-GAN vocoder`).
+  - `POST /synthesize` (texto "Olá, eu sou a Koinonia, sua assistente pessoal."): HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes — duas chamadas: 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo Edge TTS).
+  - Wesley confirmou que o áudio `/tmp/saida.wav` soa com a voz do modelo.
+  - O 403 inicial do Edge TTS (`wss://speech.platform.bing.com`) foi resolvido atualizando o `edge-tts` para 7.4.2 no ambiente Python do Applio.
 
 ## 4. Documentação e verificação final
 

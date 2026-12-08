@@ -128,12 +128,10 @@ convert_audio(
    em carga os aceita (ver `ApplioInferenceBackend` em
    `rvc_engine.py` e o teste
    `test_applio_backend_skips_filter_radius_when_unsupported`).
-3. **Ambiente Python do Applio**: a pasta `env/` existe dentro de
-   `Documentos/Dione/apps/Applio/` e é o candidato a venv com torch e as
-   demais dependências — confirmar o interpretador com
-   `ls ~/Documentos/Dione/apps/Applio/env/bin/ | head -20` e
-   `~/Documentos/Dione/apps/Applio/env/bin/python --version`, para rodar
-   o backend nele (ou decidir pelo trabalhador persistente).
+3. **Ambiente Python do Applio**: confirmado em 2026-12-08 — a pasta
+   `env/` dentro de `Documentos/Dione/apps/Applio/` **é** o venv do
+   Applio (Python 3.11, gerenciado pelo `uv`, sem `pip` instalado) e o
+   backend rodou nele (`~/Documentos/Dione/apps/Applio/env/bin/python`).
 4. **Modelo final**: o modelo de exemplo é o `Eric_Cartman_PTBR`
    (`.pth` em
    `/home/wesleypribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth`
@@ -144,3 +142,39 @@ convert_audio(
 5. **Áudio de teste**: `/home/wesleypribeiro/benchmark-rvc/entrada.wav`
    — grafia confirmada pelo Wesley em 2026-12-08 (a home é
    `/home/wesleypribeiro/`).
+
+## Verificação de ponta a ponta no Fedora — 2026-12-08 (tarefa 3.4)
+
+- **Resultado:** `GET /health` retornou `rvc.available: true` e
+  `POST /synthesize` retornou HTTP 200, cabeçalho
+  `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes, nas duas
+  chamadas — 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo
+  Edge TTS). O log mostra `Using HiFi-GAN vocoder`. Wesley confirmou
+  que o áudio `/tmp/saida.wav` soa com a voz do modelo
+  `Eric_Cartman_PTBR`.
+- **`rvc/configs/48000.json` por caminho relativo:** o
+  `VoiceConverter` lê esse arquivo por caminho relativo ao diretório
+  de trabalho. Rodar o uvicorn a partir de `apps/api` faz o `/health`
+  responder `rvc.available: false` com `[Errno 2] No such file or
+  directory: 'rvc/configs/48000.json'`. O contorno usado foi rodar o
+  uvicorn com o diretório de trabalho na pasta do código do Applio.
+  Correção definitiva (não implementada nesta change): o adaptador
+  trocar temporariamente o diretório de trabalho para o
+  `RVC_APPLIO_PATH` ao instanciar o conversor e a cada conversão.
+- **Sombreamento do pacote `app`:** rodar a partir da pasta do Applio
+  falhou com `ERROR: Error loading ASGI app. Could not import module
+  "app.main"` — algo chamado `app` dentro da pasta do Applio sombreia
+  o pacote `app` do backend, pois o diretório de trabalho entra
+  primeiro no `sys.path`. O contorno usado foi o `--app-dir` do
+  uvicorn apontando para `apps/api`. Ver o comando completo no
+  `README.md`, seção "Voz personalizada (RVC local)".
+- **Edge TTS 403:** as duas primeiras tentativas de `POST /synthesize`
+  retornaram 503 com `403, message='Invalid response status'` em
+  `wss://speech.platform.bing.com`. O teste direto da CLI do Edge TTS
+  no env do Applio falhou com o mesmo 403, provando que não era o
+  código do backend. Resolvido atualizando o `edge-tts` para 7.4.2 no
+  env do Applio (com `ensurepip`, pois o env não tem `pip`, e aval do
+  Wesley), seguido de reinício do servidor.
+- **`.env` não é lido:** o backend só subiu com as variáveis passadas
+  inline no comando; o `config.py` lê somente `os.environ` e nunca
+  carrega o `.env` (ver "Trabalho futuro" no ROADMAP).

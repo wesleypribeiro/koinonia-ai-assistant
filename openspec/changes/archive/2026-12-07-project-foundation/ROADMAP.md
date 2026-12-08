@@ -48,6 +48,18 @@ Modo de gravação para o Reels da Koinonia Dev: tela cheia, enquadramento e flu
 
 Depende de: `jarvis-interface`, `benchmark-validation`.
 
+## Trabalho futuro identificado na verificação de `rvc-provider-local` (2026-12-08)
+
+> Lacunas encontradas ao verificar a change no Fedora. Nenhuma delas foi corrigida — cada uma SHALL virar uma change OpenSpec própria, com proposal, specs, design e tasks, e só será implementada após aprovação.
+
+### A. Backend não lê o `.env`
+
+O `apps/api/app/config.py` lê somente `os.environ` e nunca carrega o `.env`, embora o README documente o arquivo e o `.env.example` exista. Na prática, o backend só subia com todas as variáveis passadas inline no comando do uvicorn. O `python-dotenv` já é dependência do projeto. A change futura deve fazer o backend carregar o `.env` de `apps/api` (sem quebrar a precedência das variáveis do ambiente nem o erro explícito quando falta uma variável obrigatória).
+
+### B. `VoiceConverter` lê configuração por caminho relativo
+
+O `VoiceConverter` do Applio lê `rvc/configs/48000.json` por caminho relativo ao diretório de trabalho. Rodar o backend a partir de `apps/api` faz o `/health` responder `rvc.available: false`; o contorno atual é rodar o uvicorn a partir da pasta do código do Applio com `--app-dir` apontando para `apps/api` (ver README, seção "Voz personalizada (RVC local)"). A change futura deve fazer o adaptador trocar temporariamente o diretório de trabalho para o `RVC_APPLIO_PATH` ao instanciar o conversor e a cada conversão, restaurando-o em seguida, para que o backend suba normalmente a partir de qualquer diretório.
+
 ## Fora do MVP (não planejar como change agora)
 
 Autenticação, banco de dados, memória de longo prazo, aplicativo mobile, automação residencial, integrações com calendários ou e-mails e hospedagem de produção.

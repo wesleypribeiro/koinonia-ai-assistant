@@ -125,7 +125,7 @@ Essa separação prepara o Strategy Pattern dos provedores RVC (`LocalRVCProvide
 
 ## Provedor RVC local
 
-Implementado na change `rvc-provider-local` (investigação em `openspec/changes/rvc-provider-local/INVESTIGATION.md`):
+Implementado na change `rvc-provider-local` (investigação em `openspec/changes/archive/2026-12-08-rvc-provider-local/INVESTIGATION.md`):
 
 - `services/voice_provider.py` — interface `VoiceProvider` e `LocalRVCProvider`, com registro do provedor configurado no lifespan (`set_default_provider` / `get_default_provider`).
 - `services/rvc_engine.py` — `PersistentRVCEngine` (motor em processo, pré-carregado, uma conversão por vez, duração real medida) e `ApplioInferenceBackend` (adaptador do `VoiceConverter` do Applio, importado somente por leitura a partir de `RVC_APPLIO_PATH`, com verificação da assinatura de `convert_audio` em carga).

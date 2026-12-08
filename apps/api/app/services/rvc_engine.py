@@ -10,7 +10,7 @@ threadpool).
 A inferência em si é delegada a um backend que implementa o protocolo
 ``RVCInferenceBackend``. O backend padrão, ``ApplioInferenceBackend``,
 adapta o ``VoiceConverter`` do Applio (ver
-``openspec/changes/rvc-provider-local/INVESTIGATION.md``): ele importa o
+``openspec/changes/archive/2026-12-08-rvc-provider-local/INVESTIGATION.md``): ele importa o
 módulo ``rvc/infer/infer.py`` somente por leitura, a partir do caminho
 configurado em ``RVC_APPLIO_PATH``, sem modificar a instalação. Como o
 ``VoiceConverter.convert_audio`` do Applio engole exceções, o adaptador

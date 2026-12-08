@@ -5,7 +5,7 @@ possa validar os valores de ambiente sem importação circular).
 
 Os padrões e os intervalos seguem a assinatura de
 ``VoiceConverter.convert_audio`` do Applio inspecionada na tarefa 1.1
-(ver ``openspec/changes/rvc-provider-local/INVESTIGATION.md``):
+(ver ``openspec/changes/archive/2026-12-08-rvc-provider-local/INVESTIGATION.md``):
 ``f0_method="rmvpe"``, ``index_rate=0.75``, ``volume_envelope=1``,
 ``protect=0.5`` e ``filter_radius=3``. A afinação fina pertence à
 change ``benchmark-validation``.

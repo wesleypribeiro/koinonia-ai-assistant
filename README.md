@@ -2,7 +2,7 @@
 
 Assistente pessoal de inteligência artificial com voz personalizada, treinada com um modelo RVC no Applio. O objetivo inicial é produzir um Reels para as redes sociais da Koinonia Dev, demonstrando capacidades de desenvolvimento de software e inteligência artificial.
 
-> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, aprovada em 2026-12-08). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. A verificação de ponta a ponta com o modelo real ainda depende dos insumos no Fedora (ver "Voz personalizada (RVC local)"). RVC Colab, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
+> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, arquivada em 2026-12-08). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. Verificação de ponta a ponta com o modelo real concluída no Fedora em 2026-12-08 (ver "Voz personalizada (RVC local)"). RVC Colab, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
 
 ## Pré-requisitos
 
@@ -71,12 +71,19 @@ O áudio da síntese passa pelo ponto de extensão (`apps/api/app/services/audio
 - Instalação do Applio com o código-fonte acessível (o `RVC_APPLIO_PATH` é o diretório que contém `rvc/infer/infer.py`, não a pasta de dados `~/.config/Applio`). Localizar com: `find ~ -maxdepth 4 -path "*rvc/infer/infer.py" 2>/dev/null`
 - Arquivos `.pth` e `.index` do modelo autorizado, configurados por ambiente (nunca copiados para o repositório). Modelo de exemplo: `Eric_Cartman_PTBR` — a voz final será a da esposa do Wesley, ainda a ser treinada; quando estiver pronta, basta trocar os caminhos.
 - **ffmpeg** instalado (decodifica o MP3 da síntese para o WAV 16 kHz mono que a inferência espera).
-- O backend precisa rodar em um ambiente Python com as dependências do Applio (torch, librosa, soundfile etc.) — na prática, o ambiente Python do Applio. O adaptador (`ApplioInferenceBackend`) importa o `VoiceConverter` do Applio somente por leitura e verifica a assinatura de `convert_audio` em tempo de carga; se a versão instalada diferir da investigada, o provedor fica indisponível com erro explícito. Detalhes em `openspec/changes/rvc-provider-local/INVESTIGATION.md`.
+- O backend precisa rodar em um ambiente Python com as dependências do Applio (torch, librosa, soundfile etc.) — na prática, o ambiente Python do Applio. O adaptador (`ApplioInferenceBackend`) importa o `VoiceConverter` do Applio somente por leitura e verifica a assinatura de `convert_audio` em tempo de carga; se a versão instalada diferir da investigada, o provedor fica indisponível com erro explícito. Detalhes em `openspec/changes/archive/2026-12-08-rvc-provider-local/INVESTIGATION.md`.
 - Áudio de teste: `/home/wesleypribeiro/benchmark-rvc/entrada.wav` (grafia confirmada pelo Wesley em 2026-12-08).
 
 **Comportamento de fallback:** sem modelo configurado, ou com arquivos ausentes, o backend sobe normalmente, `GET /health` mostra `rvc.available: false` com o motivo, e `POST /synthesize` devolve o áudio original da síntese com o cabeçalho `X-Koinonia-RVC: unavailable` (ou `disabled`). Com o RVC ativo, a resposta é WAV e o cabeçalho é `X-Koinonia-RVC: converted`. Desativar o RVC é só remover as variáveis `RVC_*` da configuração.
 
-**Ainda pendente de verificação no Fedora:** inferência real com o modelo (tarefa 3.4 da change), incluindo a confirmação do caminho do Applio, da assinatura do `VoiceConverter` instalado e do áudio de teste.
+**Verificação de ponta a ponta no Fedora (2026-12-08, tarefa 3.4):** com o modelo de exemplo `Eric_Cartman_PTBR`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` retornou HTTP 200, cabeçalho `X-Koinonia-RVC: converted`, `audio/wav`, 294444 bytes, nas duas chamadas — 1ª em 8,27 s e 2ª em 5,87 s (tempos totais, incluindo Edge TTS). O áudio foi confirmado com a voz do modelo. O comando que funciona no Fedora (a partir da pasta do código do Applio, porque o `VoiceConverter` lê `rvc/configs/48000.json` por caminho relativo; `--app-dir` porque algo chamado `app` na pasta do Applio sombreia o pacote `app` do backend):
+
+```bash
+cd /home/wesleypribeiro/Documentos/Dione/apps/Applio/applio
+APP_ENV=development RVC_MODEL_PATH=/home/wesleypribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth RVC_INDEX_PATH=/home/wesleypribeiro/.config/Applio/data/logs/IVF193_Flat_Eric_Cartman_PTBR/added_IVF193_Flat_nprobe_1_Eric_Cartman_PTBR_v2.index RVC_APPLIO_PATH=/home/wesleypribeiro/Documentos/Dione/apps/Applio/applio ~/Documentos/Dione/apps/Applio/env/bin/python -m uvicorn --app-dir /home/wesleypribeiro/koinonia-ai-assistant/apps/api app.main:app --host 127.0.0.1 --port 8000
+```
+
+As variáveis vão inline no comando porque o backend não lê o `.env` (limitação conhecida, ver "Trabalho futuro" no ROADMAP). O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior instalada recusava a conexão com a Microsoft (`403` em `wss://speech.platform.bing.com`), e a atualização resolveu — o env não tem `pip` (é gerenciado pelo `uv`), então a atualização foi feita com `python -m ensurepip --upgrade` seguido de `python -m pip install -U "edge-tts==7.4.2"`, com aval do Wesley.
 
 ## Endpoints
 
