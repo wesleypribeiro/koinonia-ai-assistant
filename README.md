@@ -85,7 +85,15 @@ cd ~/koinonia-ai-assistant/apps/api
 ~/Documentos/Dione/apps/Applio/env/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+O ambiente Python do Applio precisa ter o `python-dotenv` instalado, pois o `config.py` importa `load_dotenv` na inicialização — sem ele o backend falha com `ModuleNotFoundError: No module named 'dotenv'`. Instalar antes de subir o backend:
+
+```bash
+~/Documentos/Dione/apps/Applio/env/bin/python -m pip install "python-dotenv==1.2.4"
+```
+
 O ambiente Python do Applio precisa ter `edge-tts==7.4.2`: a versão anterior instalada recusava a conexão com a Microsoft (`403` em `wss://speech.platform.bing.com`), e a atualização resolveu — o env não tem `pip` (é gerenciado pelo `uv`), então a atualização foi feita com `python -m ensurepip --upgrade` seguido de `python -m pip install -U "edge-tts==7.4.2"`, com aval do Wesley.
+
+**Verificação do fluxo simples no Fedora (2026-12-08, tarefa 3.1):** após o `git pull`, o backend subiu a partir de `apps/api` usando somente o `.env`, `GET /health` retornou `rvc.available: true` e `POST /synthesize` funcionou com `X-Koinonia-RVC: converted`, confirmado pelo Wesley. Durações das chamadas não foram registradas.
 
 ## Endpoints
 

@@ -19,7 +19,13 @@
 
 ## 3. Verificação de ponta a ponta no Fedora
 
-- [ ] 3.1 Após o `git pull` no Fedora, subir o backend a partir de `apps/api` usando somente o `.env` (sem variáveis inline, sem `cd` para a pasta do Applio e sem `--app-dir`), e verificar que `GET /health` responde `rvc.available: true` e que `POST /synthesize` responde HTTP 200 com `X-Koinonia-RVC: converted`, registrando as durações observadas sem inventar valores
+- [x] 3.1 Após o `git pull` no Fedora, subir o backend a partir de `apps/api` usando somente o `.env` (sem variáveis inline, sem `cd` para a pasta do Applio e sem `--app-dir`), e verificar que `GET /health` responde `rvc.available: true` e que `POST /synthesize` responde HTTP 200 com `X-Koinonia-RVC: converted`, registrando as durações observadas sem inventar valores
+
+  Verificado em 2026-12-08 no Fedora do Wesley, com o modelo de exemplo `Eric_Cartman_PTBR`:
+  - Backend subiu a partir de `apps/api` usando somente o `.env` (sem variáveis inline, sem `cd` para a pasta do Applio e sem `--app-dir`).
+  - `GET /health`: `rvc.available: true`.
+  - `POST /synthesize`: funcionando (HTTP 200 com `X-Koinonia-RVC: converted`), confirmado por Wesley ("está funcionando certinho"). Durações das chamadas não foram registradas.
+  - Tropeço na verificação: o env do Applio não tinha o `python-dotenv` instalado (`ModuleNotFoundError: No module named 'dotenv'` em `config.py` linha 13); resolvido com `python -m pip install "python-dotenv==1.2.4"` no env do Applio. Também faltavam as linhas `RVC_` no `.env` (estavam comentadas); preenchidas com os caminhos do modelo de exemplo antes de reiniciar o servidor.
 
 ## 4. Documentação e verificação final
 
