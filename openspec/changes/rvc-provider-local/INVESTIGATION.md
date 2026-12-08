@@ -109,7 +109,7 @@ convert_audio(
 ## O que só pode ser confirmado no Fedora do Wesley
 
 1. **Caminho do código-fonte do Applio** (`RVC_APPLIO_PATH`): a pasta de
-   dados é `/home/wesleyribeiro/.config/Applio`, mas o código-fonte (que
+   dados é `/home/wesleypribeiro/.config/Applio`, mas o código-fonte (que
    contém `rvc/infer/infer.py`) fica onde ele instalou/clonou o Applio.
    Localizar com:
    `find ~ -maxdepth 4 -path "*rvc/infer/infer.py" 2>/dev/null`
@@ -121,13 +121,11 @@ convert_audio(
    decidir pelo trabalhador persistente).
 4. **Modelo final**: o modelo de exemplo é o `Eric_Cartman_PTBR`
    (`.pth` em
-   `/home/wesleyribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth`
+   `/home/wesleypribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth`
    e `.index` em
-   `/home/wesleyribeiro/.config/Applio/data/logs/IVF193_Flat_Eric_Cartman_PTBR/added_IVF193_Flat_nprobe_1_Eric_Cartman_PTBR_v2.index`).
+   `/home/wesleypribeiro/.config/Applio/data/logs/IVF193_Flat_Eric_Cartman_PTBR/added_IVF193_Flat_nprobe_1_Eric_Cartman_PTBR_v2.index`).
    A voz final será a da esposa do Wesley, ainda a ser treinada — os
    caminhos desse modelo ainda não existem.
-5. **Áudio de teste**: informado como
-   `/home/wesleypribeiro/benchmark-rvc/entrada.wav`, mas a home nos
-   prints é `/home/wesleyribeiro/` — a grafia `wesleypribeiro` (sem o
-   segundo `i`) **não foi confirmada**. Verificar qual das duas existe
-   antes da verificação de ponta a ponta (tarefa 3.4).
+5. **Áudio de teste**: `/home/wesleypribeiro/benchmark-rvc/entrada.wav`
+   — grafia confirmada pelo Wesley em 2026-12-08 (a home é
+   `/home/wesleypribeiro/`).

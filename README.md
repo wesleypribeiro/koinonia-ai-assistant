@@ -72,7 +72,7 @@ O áudio da síntese passa pelo ponto de extensão (`apps/api/app/services/audio
 - Arquivos `.pth` e `.index` do modelo autorizado, configurados por ambiente (nunca copiados para o repositório). Modelo de exemplo: `Eric_Cartman_PTBR` — a voz final será a da esposa do Wesley, ainda a ser treinada; quando estiver pronta, basta trocar os caminhos.
 - **ffmpeg** instalado (decodifica o MP3 da síntese para o WAV 16 kHz mono que a inferência espera).
 - O backend precisa rodar em um ambiente Python com as dependências do Applio (torch, librosa, soundfile etc.) — na prática, o ambiente Python do Applio. O adaptador (`ApplioInferenceBackend`) importa o `VoiceConverter` do Applio somente por leitura e verifica a assinatura de `convert_audio` em tempo de carga; se a versão instalada diferir da investigada, o provedor fica indisponível com erro explícito. Detalhes em `openspec/changes/rvc-provider-local/INVESTIGATION.md`.
-- Áudio de teste: `/home/wesleypribeiro/benchmark-rvc/entrada.wav` — atenção: a grafia `wesleypribeiro` (sem o segundo `i`) ainda não foi confirmada; a home nos prints é `/home/wesleyribeiro/`.
+- Áudio de teste: `/home/wesleypribeiro/benchmark-rvc/entrada.wav` (grafia confirmada pelo Wesley em 2026-12-08).
 
 **Comportamento de fallback:** sem modelo configurado, ou com arquivos ausentes, o backend sobe normalmente, `GET /health` mostra `rvc.available: false` com o motivo, e `POST /synthesize` devolve o áudio original da síntese com o cabeçalho `X-Koinonia-RVC: unavailable` (ou `disabled`). Com o RVC ativo, a resposta é WAV e o cabeçalho é `X-Koinonia-RVC: converted`. Desativar o RVC é só remover as variáveis `RVC_*` da configuração.
 
