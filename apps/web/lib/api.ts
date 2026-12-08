@@ -66,7 +66,7 @@ export async function transcribeAudio(audio: Blob): Promise<string> {
   return body.text;
 }
 
-/** Gera o áudio MP3 da resposta em português brasileiro. */
+/** Gera o áudio da resposta em português brasileiro (MP3, ou WAV quando a voz RVC local está ativa). */
 export async function synthesizeSpeech(text: string): Promise<Blob> {
   const response = await fetch(`${config.NEXT_PUBLIC_API_URL}/synthesize`, {
     method: "POST",

@@ -36,15 +36,20 @@ def _reset_fake() -> None:
 
 
 def test_audio_pipeline_returns_audio_unchanged() -> None:
-    """Ponto de extensão do RVC: hoje devolve o áudio sem alteração."""
+    """Ponto de extensão do RVC: sem provedor, devolve o áudio original."""
     audio = b"\x00\x01\x02FAKE-MP3"
-    assert process_synthesized_audio(audio) == audio
+    result = process_synthesized_audio(audio)
+    assert result.audio_bytes == audio
+    assert result.rvc_status == "disabled"
+    assert result.media_type == "audio/mpeg"
 
 
 def test_synthesize_speech_uses_configured_voice(monkeypatch) -> None:
     monkeypatch.setattr("app.services.speech.edge_tts.Communicate", _FakeCommunicate)
-    audio = synthesize_speech(text="Olá, tudo bem?")
-    assert audio == b"FAKE-MP3"
+    result = synthesize_speech(text="Olá, tudo bem?")
+    assert result.audio_bytes == b"FAKE-MP3"
+    assert result.rvc_status == "disabled"
+    assert result.media_type == "audio/mpeg"
     assert _FakeCommunicate.instances[0].voice == "pt-BR-FranciscaNeural"
     assert _FakeCommunicate.instances[0].text == "Olá, tudo bem?"
 
@@ -63,12 +68,18 @@ def test_synthesize_speech_raises_provider_error_when_tts_fails(monkeypatch) -> 
 
 
 def test_synthesize_endpoint_returns_audio(monkeypatch) -> None:
+    from app.services.speech import SynthesisResult
+
     monkeypatch.setattr(
-        "app.routers.synthesize.synthesize_speech", lambda **kwargs: b"FAKE-MP3"
+        "app.routers.synthesize.synthesize_speech",
+        lambda **kwargs: SynthesisResult(
+            audio_bytes=b"FAKE-MP3", rvc_status="disabled"
+        ),
     )
     response = client.post("/synthesize", json={"text": "Olá, tudo bem?"})
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["x-koinonia-rvc"] == "disabled"
     assert response.content == b"FAKE-MP3"
 
 

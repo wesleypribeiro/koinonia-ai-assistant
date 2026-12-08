@@ -1,0 +1,133 @@
+# Investigação da integração com o Applio — tarefa 1.1
+
+> Nota da investigação somente de leitura exigida pela tarefa 1.1.
+> Data: 2026-12-08. Ambiente da investigação: VM do assistente (nuvem),
+> **sem** acesso ao computador Fedora do Wesley.
+
+## O que foi verificado nesta VM
+
+- **Não há instalação do Applio nesta VM.** `ls ~/.config/Applio` retorna
+  "No such file or directory" e nenhuma pasta `*applio*` foi encontrada
+  no sistema de arquivos. Não há arquivos `.pth`, `.index` nem áudio de
+  teste aqui.
+- **Não há dependências de inferência RVC no venv do backend**
+  (`apps/api/.venv`): sem `torch`, `librosa`, `soundfile`, `faiss`,
+  `numpy` ou `scipy`. O backend não instala essas dependências — elas
+  pertencem à instalação do Applio.
+- **ffmpeg está disponível** (`/usr/bin/ffmpeg`, versão 8.1.2) e é usado
+  somente para decodificar o MP3 da síntese para WAV 16 kHz mono, formato
+  que a inferência RVC espera. A proibição de "novo processo por
+  conversão" refere-se a um novo processo **Python de inferência**; o
+  ffmpeg é uma ferramenta de conversão de formato, não o motor.
+
+## Ponto de entrada de inferência identificado (fonte pública)
+
+Como a instalação real não está acessível aqui, o ponto de entrada foi
+identificado a partir de uma cópia pública do código do Applio
+(espelho de `rvc/infer/infer.py`, consultado em 2026-12-08 em
+`https://huggingface.co/Pj12/Test/raw/main/infer.py` — cópia do arquivo
+do repositório IAHispano/Applio). A versão instalada no Fedora do Wesley
+**pode diferir**; por isso o adaptador verifica a assinatura em tempo de
+carga e falha com erro explícito se ela não conferir (ver
+`app/services/rvc_engine.py`, `ApplioInferenceBackend`).
+
+- **Classe:** `VoiceConverter`, em `rvc/infer/infer.py`.
+- **Método de conversão:** `VoiceConverter.convert_audio(...)`, baseado
+  em **caminhos de arquivo** (entrada e saída), com esta assinatura
+  (conforme a cópia consultada):
+
+```python
+convert_audio(
+    audio_input_path: str,
+    audio_output_path: str,
+    model_path: str,          # arquivo .pth
+    index_path: str,          # arquivo .index
+    pitch: int = 0,           # transposição em semitons
+    f0_file: str = None,
+    f0_method: str = "rmvpe",
+    index_rate: float = 0.75,
+    volume_envelope: float = 1,   # "RMS mix rate" na interface
+    protect: float = 0.5,
+    hop_length: int = 128,
+    split_audio: bool = False,
+    f0_autotune: bool = False,
+    filter_radius: int = 3,
+    embedder_model: str = "contentvec",
+    embedder_model_custom: str = None,
+    clean_audio: bool = False,
+    clean_strength: float = 0.5,
+    export_format: str = "WAV",
+    upscale_audio: bool = False,
+    post_process: bool = False,
+    resample_sr: int = 0,
+    sid: int = 0,
+    **kwargs,
+)
+```
+
+- **Carregamento do modelo:** `convert_audio` chama `get_vc(model_path, sid)`,
+  que carrega o checkpoint com `torch.load` (`load_model`), monta o
+  `Synthesizer` (`setup_network`) e o `Pipeline` (`setup_vc_instance`).
+  O motor deste projeto chama `get_vc` também no pré-carregamento, para
+  validar o checkpoint na inicialização. Atenção: na cópia consultada,
+  `convert_audio` invoca `get_vc` a cada conversão — ou seja, o
+  pré-carregamento aquece o processo/torch/HuBERT e valida o modelo, mas
+  a recarga do checkpoint por conversão é um comportamento interno do
+  Applio nessa versão e precisa ser confirmado na versão instalada.
+- **Saída:** o método grava o áudio convertido com `soundfile` em WAV
+  (`export_format="WAV"`) e **engole exceções** (imprime o traceback e
+  retorna `None`). Por isso o adaptador verifica se o arquivo de saída
+  existe e não está vazio após a chamada, e falha com erro explícito
+  caso contrário.
+- **Dependências do módulo** (todas da instalação do Applio, não do
+  backend): `torch`, `librosa`, `soundfile`, `numpy`, `scipy`,
+  `noisereduce`, `pedalboard`, `rvc.infer.pipeline`,
+  `rvc.lib.utils`, `rvc.lib.tools.split_audio`,
+  `rvc.lib.algorithm.synthesizers`, `rvc.configs.config`.
+
+## Decisão de integração
+
+- O backend define um protocolo próprio, `RVCInferenceBackend`
+  (`load` / `convert_wav` / `unload`, em `app/services/rvc_engine.py`),
+  e o `ApplioInferenceBackend` é o adaptador desse protocolo para o
+  `VoiceConverter` acima. O adaptador importa o módulo do Applio
+  **somente por leitura**, a partir do caminho configurado em
+  `RVC_APPLIO_PATH`, sem escrever nada na instalação.
+- **Consequência prática:** para a inferência real funcionar, o backend
+  precisa rodar em um ambiente Python que tenha as dependências do
+  Applio (torch etc.) — na prática, o ambiente Python do Applio no
+  Fedora. Se isso não for viável, o fallback documentado no `design.md`
+  é um trabalhador persistente separado; vendorizar o mínimo da
+  inferência RVC é a segunda alternativa. Nenhum dos dois fallbacks foi
+  implementado nesta change.
+- **Parâmetros padrão** do provedor (`RVCConversionParams`) usam os
+  padrões da assinatura inspecionada: `f0_method="rmvpe"`,
+  `pitch_shift=0`, `index_rate=0.75`, `rms_mix_rate=1`
+  (`volume_envelope`), `protect=0.5`, `filter_radius=3`. A afinação
+  fina pertence à change `benchmark-validation`.
+
+## O que só pode ser confirmado no Fedora do Wesley
+
+1. **Caminho do código-fonte do Applio** (`RVC_APPLIO_PATH`): a pasta de
+   dados é `/home/wesleyribeiro/.config/Applio`, mas o código-fonte (que
+   contém `rvc/infer/infer.py`) fica onde ele instalou/clonou o Applio.
+   Localizar com:
+   `find ~ -maxdepth 4 -path "*rvc/infer/infer.py" 2>/dev/null`
+2. **Assinatura exata** de `VoiceConverter.convert_audio` na versão
+   instalada — o adaptador verifica em tempo de carga e falha com erro
+   explícito se os parâmetros esperados não existirem.
+3. **Ambiente Python do Applio**: confirmar qual interpretador/venv tem
+   torch e as demais dependências, para rodar o backend nele (ou
+   decidir pelo trabalhador persistente).
+4. **Modelo final**: o modelo de exemplo é o `Eric_Cartman_PTBR`
+   (`.pth` em
+   `/home/wesleyribeiro/.config/Applio/data/logs/Eric_Cartman_PTBR/Eric_Cartman_PTBR.pth`
+   e `.index` em
+   `/home/wesleyribeiro/.config/Applio/data/logs/IVF193_Flat_Eric_Cartman_PTBR/added_IVF193_Flat_nprobe_1_Eric_Cartman_PTBR_v2.index`).
+   A voz final será a da esposa do Wesley, ainda a ser treinada — os
+   caminhos desse modelo ainda não existem.
+5. **Áudio de teste**: informado como
+   `/home/wesleypribeiro/benchmark-rvc/entrada.wav`, mas a home nos
+   prints é `/home/wesleyribeiro/` — a grafia `wesleypribeiro` (sem o
+   segundo `i`) **não foi confirmada**. Verificar qual das duas existe
+   antes da verificação de ponta a ponta (tarefa 3.4).

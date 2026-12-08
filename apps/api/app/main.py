@@ -3,17 +3,43 @@
 Importar este módulo valida a configuração (``app.config``): se uma
 variável de ambiente obrigatória estiver ausente, a importação falha
 com ``RuntimeError`` identificando a variável, e o serviço não inicia.
+
+No lifespan, o provedor RVC local é criado a partir da configuração e
+o modelo é pré-carregado em memória. A criação nunca derruba o
+backend: sem modelo configurado, ou com arquivos ausentes, o provedor
+fica indisponível com erro explícito e a síntese original continua
+audível.
 """
+
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
 from fastapi import FastAPI
 
 from app.config import settings  # noqa: F401 — a importação valida o ambiente
 from app.routers import chat, health, synthesize, transcribe
+from app.services.voice_provider import (
+    build_local_rvc_provider,
+    set_default_provider,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Pré-carrega o modelo RVC e libera o motor no desligamento."""
+    provider = build_local_rvc_provider(settings)
+    set_default_provider(provider)
+    app.state.rvc_provider = provider
+    yield
+    provider.unload()
+    set_default_provider(None)
+
 
 app = FastAPI(
     title="Koinonia AI Assistant",
     description="Backend do Koinonia AI Assistant.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.include_router(health.router)

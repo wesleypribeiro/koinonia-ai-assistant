@@ -14,4 +14,8 @@ def test_health_returns_200_with_status_ok() -> None:
         "status": "ok",
         "service": "koinonia-ai-assistant",
         "environment": "test",
+        "rvc": {
+            "available": False,
+            "reason": "Provedor RVC local não configurado.",
+        },
     }

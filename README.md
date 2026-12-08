@@ -2,7 +2,7 @@
 
 Assistente pessoal de inteligência artificial com voz personalizada, treinada com um modelo RVC no Applio. O objetivo inicial é produzir um Reels para as redes sociais da Koinonia Dev, demonstrando capacidades de desenvolvimento de software e inteligência artificial.
 
-> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. RVC, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
+> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, aprovada em 2026-12-08). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. A verificação de ponta a ponta com o modelo real ainda depende dos insumos no Fedora (ver "Voz personalizada (RVC local)"). RVC Colab, interface JARVIS e gravação de Reels são changes futuras (ver `openspec/changes/archive/2026-12-07-project-foundation/ROADMAP.md`).
 
 ## Pré-requisitos
 
@@ -50,19 +50,44 @@ cp apps/api/.env.example apps/api/.env
 | `MAX_HISTORY_MESSAGES` | `apps/api` | Não (padrão: `40`) | Máximo de mensagens de histórico por requisição de chat |
 | `MAX_CHAT_MESSAGE_CHARS` | `apps/api` | Não (padrão: `4000`) | Tamanho máximo de uma mensagem de chat |
 | `MAX_SYNTHESIS_CHARS` | `apps/api` | Não (padrão: `5000`) | Tamanho máximo do texto de síntese |
+| `RVC_MODEL_PATH` | `apps/api` | Não (sem ele, o RVC fica indisponível) | Caminho do arquivo `.pth` do modelo RVC autorizado, fora do repositório |
+| `RVC_INDEX_PATH` | `apps/api` | Não (sem ele, o RVC fica indisponível) | Caminho do arquivo `.index` do modelo RVC autorizado, fora do repositório |
+| `RVC_APPLIO_PATH` | `apps/api` | Não (obrigatório para converter) | Diretório do código-fonte do Applio (o que contém `rvc/infer/infer.py`) |
+| `RVC_F0_METHOD` | `apps/api` | Não (padrão: `rmvpe`) | Método de extração de F0 (`pm`, `harvest`, `dio`, `crepe`, `rmvpe`, `fcpe`, `rmvpe+`) |
+| `RVC_PITCH_SHIFT` | `apps/api` | Não (padrão: `0`) | Transposição em semitons (-12 a 12) |
+| `RVC_INDEX_RATE` | `apps/api` | Não (padrão: `0.75`) | Taxa de uso do índice (0.0 a 1.0) |
+| `RVC_RMS_MIX_RATE` | `apps/api` | Não (padrão: `1`) | Taxa de mistura RMS — `volume_envelope` do Applio (0.0 a 1.0) |
+| `RVC_PROTECT` | `apps/api` | Não (padrão: `0.5`) | Proteção de consoantes sonoras (0.0 a 0.5) |
+| `RVC_FILTER_RADIUS` | `apps/api` | Não (padrão: `3`) | Raio do filtro de suavização (0 a 7) |
 
-Sem `APP_ENV`, o backend não inicia e falha com `RuntimeError` identificando a variável ausente.
+Sem `APP_ENV`, o backend não inicia e falha com `RuntimeError` identificando a variável ausente. Valores de parâmetros RVC fora do intervalo também falham na inicialização com `RuntimeError` explícito.
+
+## Voz personalizada (RVC local)
+
+O áudio da síntese passa pelo ponto de extensão (`apps/api/app/services/audio_pipeline.py`) e, quando o provedor RVC local está configurado e disponível, é convertido com o modelo autorizado antes da reprodução. O motor de inferência é persistente: vive no processo do backend, o modelo é pré-carregado na inicialização e nenhuma conversão inicia um novo processo Python. Cada conversão registra sua duração real no log (`koinonia.rvc`).
+
+**Pré-requisitos para a aplicação (no Fedora):**
+
+- Instalação do Applio com o código-fonte acessível (o `RVC_APPLIO_PATH` é o diretório que contém `rvc/infer/infer.py`, não a pasta de dados `~/.config/Applio`). Localizar com: `find ~ -maxdepth 4 -path "*rvc/infer/infer.py" 2>/dev/null`
+- Arquivos `.pth` e `.index` do modelo autorizado, configurados por ambiente (nunca copiados para o repositório). Modelo de exemplo: `Eric_Cartman_PTBR` — a voz final será a da esposa do Wesley, ainda a ser treinada; quando estiver pronta, basta trocar os caminhos.
+- **ffmpeg** instalado (decodifica o MP3 da síntese para o WAV 16 kHz mono que a inferência espera).
+- O backend precisa rodar em um ambiente Python com as dependências do Applio (torch, librosa, soundfile etc.) — na prática, o ambiente Python do Applio. O adaptador (`ApplioInferenceBackend`) importa o `VoiceConverter` do Applio somente por leitura e verifica a assinatura de `convert_audio` em tempo de carga; se a versão instalada diferir da investigada, o provedor fica indisponível com erro explícito. Detalhes em `openspec/changes/rvc-provider-local/INVESTIGATION.md`.
+- Áudio de teste: `/home/wesleypribeiro/benchmark-rvc/entrada.wav` — atenção: a grafia `wesleypribeiro` (sem o segundo `i`) ainda não foi confirmada; a home nos prints é `/home/wesleyribeiro/`.
+
+**Comportamento de fallback:** sem modelo configurado, ou com arquivos ausentes, o backend sobe normalmente, `GET /health` mostra `rvc.available: false` com o motivo, e `POST /synthesize` devolve o áudio original da síntese com o cabeçalho `X-Koinonia-RVC: unavailable` (ou `disabled`). Com o RVC ativo, a resposta é WAV e o cabeçalho é `X-Koinonia-RVC: converted`. Desativar o RVC é só remover as variáveis `RVC_*` da configuração.
+
+**Ainda pendente de verificação no Fedora:** inferência real com o modelo (tarefa 3.4 da change), incluindo a confirmação do caminho do Applio, da assinatura do `VoiceConverter` instalado e do áudio de teste.
 
 ## Endpoints
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/health` | Estado do serviço |
+| `GET` | `/health` | Estado do serviço, incluindo `rvc: { available, reason }` |
 | `POST` | `/chat` | `{ message, history }` → `{ reply }` (LLM, sem streaming) |
 | `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }` |
-| `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro |
+| `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro, ou WAV com a voz RVC quando o provedor local está ativo (cabeçalho `X-Koinonia-RVC: converted \| unavailable \| disabled`) |
 
-O fluxo de voz é: gravação no navegador → `POST /transcribe` → `POST /chat` → `POST /synthesize` → reprodução. O áudio da síntese passa por um ponto de extensão explícito (`apps/api/app/services/audio_pipeline.py`), onde a futura camada RVC será inserida sem mudar o contrato. Falha em um provedor não apaga a conversa: a resposta em texto continua visível se a voz falhar, e a mensagem do usuário permanece se o LLM falhar.
+O fluxo de voz é: gravação no navegador → `POST /transcribe` → `POST /chat` → `POST /synthesize` → reprodução. O áudio da síntese passa por um ponto de extensão explícito (`apps/api/app/services/audio_pipeline.py`), onde a camada RVC converte o áudio com a voz personalizada quando o provedor local está disponível, sem mudar o contrato. Falha em um provedor não apaga a conversa: a resposta em texto continua visível se a voz falhar, e a mensagem do usuário permanece se o LLM falhar.
 
 ## Desenvolvimento
 
@@ -121,6 +146,7 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
 
 - **Frontend:** Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.3, Zod 4.6.7, Vitest 5.1.2, React Testing Library 16.3.3, ESLint 10.16.0, Prettier 3.10.2. Lockfile: `apps/web/package-lock.json`.
 - **Backend:** FastAPI 0.165.2, Uvicorn 0.56.0, Pydantic 2.14.4, Starlette 1.10.0, Pytest 9.2.0, HTTPX 0.29.0, OpenAI 3.65.0 (LLM + Whisper), Edge TTS 7.4.2, python-multipart 0.0.34. Lockfile: `apps/api/requirements.txt` (gerado por `pip freeze`) e versões fixadas em `apps/api/pyproject.toml`.
+- **Inferência RVC e áudio:** nenhuma dependência Python nova — o motor reutiliza o `VoiceConverter` da instalação do Applio (torch, librosa, soundfile etc. pertencem ao ambiente do Applio, não ao backend) e o binário de sistema **ffmpeg** (8.1.2 nesta VM; confirmar a versão no Fedora com `ffmpeg -version`) para decodificar o MP3 da síntese. Parâmetros padrão de conversão: `f0_method=rmvpe`, `pitch_shift=0`, `index_rate=0.75`, `rms_mix_rate=1`, `protect=0.5`, `filter_radius=3` (configuráveis por `RVC_*`, validados na inicialização).
 
 ## Desenvolvimento com OpenSpec (SDD)
 

@@ -1,4 +1,13 @@
-"""Rota de síntese de fala (Edge TTS, em português brasileiro)."""
+"""Rota de síntese de fala (Edge TTS, em português brasileiro).
+
+Devolve o áudio da resposta; quando o provedor RVC local está
+disponível, o áudio já vem convertido com a voz personalizada (WAV).
+O cabeçalho ``X-Koinonia-RVC`` informa o que aconteceu com o áudio:
+``converted`` (voz personalizada), ``unavailable`` (provedor
+indisponível — o áudio original foi devolvido; o motivo está em
+``GET /health``, campo ``rvc.reason``) ou ``disabled`` (sem provedor
+configurado).
+"""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -12,9 +21,14 @@ router = APIRouter()
 
 @router.post("/synthesize")
 def post_synthesize(request: SynthesisRequest) -> Response:
-    """Recebe um texto e devolve o áudio MP3 correspondente."""
+    """Recebe um texto e devolve o áudio correspondente."""
     try:
-        audio_bytes = synthesize_speech(text=request.text)
+        result = synthesize_speech(text=request.text)
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail=exc.message) from exc
-    return Response(content=audio_bytes, media_type="audio/mpeg")
+    headers = {"X-Koinonia-RVC": result.rvc_status}
+    return Response(
+        content=result.audio_bytes,
+        media_type=result.media_type,
+        headers=headers,
+    )

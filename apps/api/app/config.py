@@ -9,6 +9,8 @@ a variável ausente — em vez de iniciar parcialmente.
 
 import os
 
+from app.services.rvc_params import RVCConversionParams
+
 REQUIRED_ENV_VARS = ("APP_ENV",)
 VALID_APP_ENVS = ("development", "test", "production")
 
@@ -60,6 +62,34 @@ class Settings:
         self.max_synthesis_chars = int(
             os.environ.get("MAX_SYNTHESIS_CHARS", "5000")
         )
+        # RVC local (Applio): modelos por caminho, fora do repositório.
+        # Opcionais: sem eles o backend sobe e o provedor local fica
+        # indisponível com erro explícito (a síntese original continua
+        # audível). Somente modelos autorizados devem ser configurados.
+        self.rvc_model_path = os.environ.get("RVC_MODEL_PATH") or None
+        self.rvc_index_path = os.environ.get("RVC_INDEX_PATH") or None
+        # Diretório do código-fonte do Applio (o que contém
+        # rvc/infer/infer.py) — não é a pasta de dados ~/.config/Applio.
+        self.rvc_applio_path = os.environ.get("RVC_APPLIO_PATH") or None
+        # Parâmetros padrão de conversão (ver RVCConversionParams).
+        try:
+            self.rvc_params = RVCConversionParams(
+                f0_method=os.environ.get("RVC_F0_METHOD", "rmvpe"),
+                pitch_shift=int(os.environ.get("RVC_PITCH_SHIFT", "0")),
+                index_rate=float(os.environ.get("RVC_INDEX_RATE", "0.75")),
+                rms_mix_rate=float(
+                    os.environ.get("RVC_RMS_MIX_RATE", "1")
+                ),
+                protect=float(os.environ.get("RVC_PROTECT", "0.5")),
+                filter_radius=int(
+                    os.environ.get("RVC_FILTER_RADIUS", "3")
+                ),
+            )
+            self.rvc_params.validate()
+        except ValueError as exc:
+            raise RuntimeError(
+                f"Configuração RVC inválida: {exc}"
+            ) from exc
 
 
 def get_settings() -> Settings:

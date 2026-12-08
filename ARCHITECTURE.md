@@ -65,11 +65,15 @@ koinonia-ai-assistant/
 │       │   │   ├── transcription.py # TranscriptionResponse
 │       │   │   └── synthesis.py     # SynthesisRequest
 │       │   └── services/
-│       │       ├── health.py        # Lógica do estado de saúde
+│       │       ├── health.py        # Lógica do estado de saúde (inclui RVC)
 │       │       ├── llm.py           # LLM (OpenAI API); ProviderError em falha
 │       │       ├── transcription.py # STT (Whisper API) + validação de áudio
 │       │       ├── speech.py        # TTS (Edge TTS) → pipeline de áudio
-│       │       ├── audio_pipeline.py# Ponto de extensão do áudio (RVC futuro)
+│       │       ├── audio_pipeline.py# Ponto de extensão do áudio (RVC)
+│       │       ├── audio_format.py  # Decodificação MP3 → WAV (ffmpeg) + validação WAV
+│       │       ├── rvc_params.py    # Parâmetros de conversão RVC + validação
+│       │       ├── rvc_engine.py    # Motor persistente + adaptador Applio
+│       │       ├── voice_provider.py# Interface de provedor + LocalRVCProvider
 │       │       └── errors.py        # ProviderError (traduzido em HTTP 503)
 │       ├── pyproject.toml    # Dependências com versões fixadas + config do Pytest
 │       ├── requirements.txt  # Lockfile do backend (pip freeze)
@@ -103,8 +107,8 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 
 - O frontend fala com o backend por HTTP. A base URL vem de `NEXT_PUBLIC_API_URL` (validada com Zod em `apps/web/lib/config.ts`, padrão `http://localhost:8000`).
 - Os formatos de requisição/resposta serão definidos por change, com Zod no frontend e esquemas Pydantic no backend — nunca por inferência a partir de exemplos.
-- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>"}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR).
-- O backend é sem estado: o histórico da conversa vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a futura camada RVC será inserida, sem mudar o contrato do endpoint.
+- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>", "rvc": {"available": false, "reason": "..."}}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR, ou WAV com a voz RVC quando o provedor local está ativo; cabeçalho `X-Koinonia-RVC: converted | unavailable | disabled`).
+- O backend é sem estado: o histórico da conversa vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a camada RVC converte o áudio com a voz personalizada quando o `LocalRVCProvider` está disponível; sem modelo, o áudio original é devolvido sem alteração.
 
 ## Responsabilidades no backend
 
@@ -118,6 +122,17 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 | `app/models/` | Modelos de domínio futuros (nesta fundação, apenas o pacote com documentação; os modelos de dados são os esquemas em `app/schemas/`) | — |
 
 Essa separação prepara o Strategy Pattern dos provedores RVC (`LocalRVCProvider` / `ColabRVCProvider`) sem criá-los agora.
+
+## Provedor RVC local
+
+Implementado na change `rvc-provider-local` (investigação em `openspec/changes/rvc-provider-local/INVESTIGATION.md`):
+
+- `services/voice_provider.py` — interface `VoiceProvider` e `LocalRVCProvider`, com registro do provedor configurado no lifespan (`set_default_provider` / `get_default_provider`).
+- `services/rvc_engine.py` — `PersistentRVCEngine` (motor em processo, pré-carregado, uma conversão por vez, duração real medida) e `ApplioInferenceBackend` (adaptador do `VoiceConverter` do Applio, importado somente por leitura a partir de `RVC_APPLIO_PATH`, com verificação da assinatura de `convert_audio` em carga).
+- `services/rvc_params.py` — `RVCConversionParams` com validação (padrões: `rmvpe`, `0`, `0.75`, `1`, `0.5`, `3`).
+- `services/audio_format.py` — decodificação MP3 → WAV 16 kHz mono com o binário `ffmpeg` do sistema.
+- `services/audio_pipeline.py` — aplica o provedor ao áudio da síntese; sem provedor ou com falha, devolve o áudio original com status `disabled`/`unavailable`.
+- Sem modelo configurado, o backend sobe e `GET /health` mostra `rvc.available: false` com o motivo explícito. Modelos só por caminho (variáveis `RVC_MODEL_PATH`/`RVC_INDEX_PATH`), fora do repositório.
 
 ## Configuração e segurança
 
