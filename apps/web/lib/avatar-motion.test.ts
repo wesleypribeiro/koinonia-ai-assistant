@@ -47,13 +47,13 @@ describe("smoothJawOpen", () => {
 });
 
 describe("breathOffset", () => {
-  it("começa em zero e é sutil", () => {
+  it("começa em zero e tem amplitude visível", () => {
     expect(breathOffset(0)).toBe(0);
-    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.03);
   });
 
   it("atinge o máximo em um quarto do ciclo", () => {
-    expect(breathOffset(1000)).toBeCloseTo(0.01, 10);
+    expect(breathOffset(1000)).toBeCloseTo(0.03, 10);
   });
 });
 
@@ -72,10 +72,10 @@ describe("blinkWeight", () => {
 });
 
 describe("headRotation", () => {
-  it("é uma rotação leve", () => {
+  it("é uma rotação visível, mas natural", () => {
     const { yaw, pitch } = headRotation(1000);
-    expect(Math.abs(yaw)).toBeLessThanOrEqual(0.05);
-    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(yaw)).toBeLessThanOrEqual(0.12);
+    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.06);
   });
 
   it("começa sem rotação horizontal", () => {

@@ -43,6 +43,37 @@ describe("findMouthControl", () => {
     }
   });
 
+  it("aceita jaw_open como grafia do blendshape de boca", () => {
+    const scene = new THREE.Group();
+    scene.add(morphMesh({ jaw_open: 0 }));
+    const control = findMouthControl(scene);
+    expect(control.kind).toBe("morph");
+    if (control.kind === "morph") {
+      expect(control.jawOpenIndex).toBe(0);
+    }
+  });
+
+  it("aceita JawOpen como grafia do blendshape de boca", () => {
+    const scene = new THREE.Group();
+    scene.add(morphMesh({ JawOpen: 0 }));
+    const control = findMouthControl(scene);
+    expect(control.kind).toBe("morph");
+    if (control.kind === "morph") {
+      expect(control.jawOpenIndex).toBe(0);
+    }
+  });
+
+  it("aceita as variações de nome dos blendshapes de piscar", () => {
+    const scene = new THREE.Group();
+    scene.add(morphMesh({ jawOpen: 0, eye_blink_left: 1, EyeBlinkRight: 2 }));
+    const control = findMouthControl(scene);
+    expect(control.kind).toBe("morph");
+    if (control.kind === "morph") {
+      expect(control.blinkLeftIndex).toBe(1);
+      expect(control.blinkRightIndex).toBe(2);
+    }
+  });
+
   it("usa o osso da mandíbula quando não há blendshape", () => {
     const scene = new THREE.Group();
     const jaw = new THREE.Object3D();

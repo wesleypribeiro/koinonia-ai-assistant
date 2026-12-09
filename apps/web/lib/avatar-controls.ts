@@ -14,9 +14,15 @@
  * 3. nenhum dos dois — sem morfologia de boca (a animação idle e o
  *    fallback continuam funcionando).
  *
- * Os nomes de blendshape aceitos cobrem as variações mais comuns
- * (`jawOpen`, `JawOpen`, `mouthOpen`); os de piscar seguem o mesmo
- * padrão ARKit (`eyeBlinkLeft` / `eyeBlinkRight`).
+ * Os nomes de blendshape são comparados normalizados (minúsculas, sem
+ * `_`), então as grafias `jawOpen`, `JawOpen`, `jaw_open` e `mouthOpen`
+ * são equivalentes; os de piscar seguem o mesmo padrão ARKit
+ * (`eyeBlinkLeft` / `eyeBlinkRight`, com as mesmas variações de grafia).
+ *
+ * O modelo precisa ser do tipo T2 do Avaturn (animável, com blendshapes
+ * ARKit): o tipo T1 tem o rosto estático, sem morph targets nem osso da
+ * mandíbula, e cai em "nenhum controle" — foi o que a verificação 4.1
+ * encontrou no primeiro `.glb` gerado.
  */
 
 import * as THREE from "three";
@@ -24,9 +30,21 @@ import * as THREE from "three";
 /** Altura alvo do modelo enquadrado, em unidades da cena. */
 const TARGET_HEIGHT = 1.7;
 
-const JAW_MORPH_NAMES = ["jawOpen", "JawOpen", "mouthOpen"];
-const BLINK_LEFT_NAMES = ["eyeBlinkLeft", "EyeBlinkLeft"];
-const BLINK_RIGHT_NAMES = ["eyeBlinkRight", "EyeBlinkRight"];
+/**
+ * Normaliza um nome de morph target para comparação: minúsculas e sem
+ * `_` — assim `jawOpen`, `JawOpen` e `jaw_open` são o mesmo nome, e o
+ * mesmo vale para os de piscar. O Avaturn não documenta uma grafia
+ * única, então a comparação não pode depender de maiúsculas nem de
+ * sublinhados.
+ */
+function normalizeMorphName(name: string): string {
+  return name.toLowerCase().replace(/_/g, "");
+}
+
+/** Nomes aceitos para a boca, já normalizados (ver `normalizeMorphName`). */
+const JAW_MORPH_NAMES = ["jawopen", "mouthopen"];
+const BLINK_LEFT_NAMES = ["eyeblinkleft"];
+const BLINK_RIGHT_NAMES = ["eyeblinkright"];
 
 export type MouthControl =
   | {
@@ -44,8 +62,12 @@ function morphIndex(mesh: THREE.Mesh, names: string[]): number | null {
   if (dictionary === undefined) {
     return null;
   }
+  const byNormalizedName = new Map<string, number>();
+  for (const [key, index] of Object.entries(dictionary)) {
+    byNormalizedName.set(normalizeMorphName(key), index);
+  }
   for (const name of names) {
-    const index = dictionary[name];
+    const index = byNormalizedName.get(normalizeMorphName(name));
     if (typeof index === "number") {
       return index;
     }

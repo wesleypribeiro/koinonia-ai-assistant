@@ -22,8 +22,15 @@ const JAW_SMOOTHING = 0.35;
 /** Período de um ciclo de respiração, em milissegundos. */
 const BREATH_PERIOD_MS = 4000;
 
-/** Deslocamento vertical máximo da respiração, em unidades do modelo. */
-const BREATH_AMPLITUDE = 0.01;
+/**
+ * Deslocamento vertical máximo da respiração, em unidades do modelo.
+ *
+ * O modelo é enquadrado com altura 1,7 e renderizado em ~240–320 px,
+ * então 1 unidade vale ~140–190 px: 0,01 deslocava só 1–2 px (invisível
+ * na verificação 4.1) e 0,03 desloca ~4–6 px — visível como respiração,
+ * mas só ~1,8% da altura do corpo, ou seja, ainda um repouso natural.
+ */
+const BREATH_AMPLITUDE = 0.03;
 
 /** Intervalo entre piscadas, em milissegundos. */
 const BLINK_CYCLE_MS = 3600;
@@ -31,9 +38,15 @@ const BLINK_CYCLE_MS = 3600;
 /** Duração de uma piscada (fechar e abrir), em milissegundos. */
 const BLINK_DURATION_MS = 140;
 
-/** Amplitude máxima da rotação da cabeça, em radianos. */
-const HEAD_YAW_AMPLITUDE = 0.05;
-const HEAD_PITCH_AMPLITUDE = 0.03;
+/**
+ * Amplitude máxima da rotação da cabeça, em radianos.
+ *
+ * 0,05 rad (~3°) era imperceptível na verificação 4.1; 0,12 rad de yaw
+ * (~7°) e 0,06 rad de pitch (~3,5°) são um balanço suave e visível,
+ * dentro do movimento natural de quem escuta — sem virar aceno.
+ */
+const HEAD_YAW_AMPLITUDE = 0.12;
+const HEAD_PITCH_AMPLITUDE = 0.06;
 
 /**
  * Mapeia o nível de áudio (0 a 1) para o peso do blendshape `jawOpen`

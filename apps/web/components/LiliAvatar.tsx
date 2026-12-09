@@ -91,7 +91,11 @@ function AvatarScene({
   // Enquadra o modelo e descobre os controles de animação, uma vez por modelo.
   useEffect(() => {
     frameAvatar(gltf.scene);
-    controlRef.current = findMouthControl(gltf.scene);
+    const control = findMouthControl(gltf.scene);
+    controlRef.current = control;
+    // Diagnóstico imediato no console: o próximo teste no navegador
+    // mostra aqui se a boca é por blendshape, por osso ou inexistente.
+    console.info("[LiliAvatar] controle de boca:", control.kind);
     headRef.current = findHeadBone(gltf.scene);
   }, [gltf]);
 
