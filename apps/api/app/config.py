@@ -56,7 +56,7 @@ class Settings:
         )
         self.system_prompt = os.environ.get(
             "SYSTEM_PROMPT",
-            "Você é a Koinonia, uma assistente pessoal de inteligência "
+            "Você é a Lili, uma assistente pessoal de inteligência "
             "artificial da Koinonia Dev. Responda em português brasileiro, "
             "de forma clara, amigável e direta.",
         )

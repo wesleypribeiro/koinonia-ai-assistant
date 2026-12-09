@@ -8,6 +8,8 @@ Assistente pessoal de inteligência artificial com voz personalizada, treinada c
 
 Nome provisório do projeto: **Koinonia AI Assistant**.
 
+A persona da assistente é **Lili AI** (avatar 3D da Lili, título da página e do console, saudação padrão do `SYSTEM_PROMPT`) — o nome do projeto e do repositório continua `koinonia-ai-assistant`. O modelo 3D é gerado externamente (Avaturn, plano Basic gratuito) e nunca entra no repo público, assim como as fotos da Lili.
+
 ## Stack tecnológica
 
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Motion (Framer Motion)

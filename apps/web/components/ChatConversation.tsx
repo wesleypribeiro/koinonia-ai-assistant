@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AudioOrb, { type OrbState } from "./AudioOrb";
+import LiliAvatar from "./LiliAvatar";
 import DemoScript from "./DemoScript";
 import TypingIndicator from "./TypingIndicator";
 import {
@@ -76,7 +77,18 @@ export default function ChatConversation({
 
   const busy = status !== "idle";
 
-  /** Estado da esfera: segue o estado da conversa. */
+  /**
+   * Avatar da Lili indisponível (modelo `.glb` ausente ou falha no
+   * carregamento): o console volta para a esfera, sem erro na tela.
+   * Em jsdom não há WebGL, então o avatar sempre cai aqui nos testes —
+   * o caminho do avatar é exercitado em `LiliAvatar.test.tsx`.
+   */
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const handleAvatarLoadError = useCallback(() => {
+    setAvatarFailed(true);
+  }, []);
+
+  /** Estado do avatar/esfera: segue o estado da conversa. */
   const orbState: OrbState = status;
 
   /** Nível de áudio atual, lido da fonte ativa (microfone ou reprodução). */
@@ -287,7 +299,15 @@ export default function ChatConversation({
       aria-label="Conversa com a assistente"
       className="flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center gap-4 overflow-hidden"
     >
-      <AudioOrb state={orbState} getLevel={getLevel} />
+      {avatarFailed ? (
+        <AudioOrb state={orbState} getLevel={getLevel} />
+      ) : (
+        <LiliAvatar
+          state={orbState}
+          getLevel={getLevel}
+          onLoadError={handleAvatarLoadError}
+        />
+      )}
 
       {status !== "idle" && (
         <p role="status" className="text-sm text-cyan-200/80">

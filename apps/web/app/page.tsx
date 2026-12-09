@@ -13,9 +13,10 @@ import { config } from "@/lib/config";
  *
  * Console escuro fixo, em coluna única mobile-first: cabeçalho com
  * título e botões de tela cheia e gravação, faixa de status do
- * provedor, esfera animada, histórico da sessão e compositor. A
- * conversa por texto e voz, a reprodução segmentada e os indicadores
- * de latência vivem no ChatConversation.
+ * provedor, avatar 3D da Lili (com fallback para a esfera animada
+ * quando o modelo não está disponível), histórico da sessão e
+ * compositor. A conversa por texto e voz, a reprodução segmentada e
+ * os indicadores de latência vivem no ChatConversation.
  *
  * Modo de gravação (change reels-recording): ao ativar, a faixa de
  * status, o rodapé com a URL do backend e o botão de tela cheia não
@@ -50,7 +51,7 @@ export default function Home() {
       </a>
       <header className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-2">
         <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
-          Koinonia AI Assistant
+          Lili AI
         </h1>
         <div className="flex shrink-0 items-center gap-2">
           {recording && (

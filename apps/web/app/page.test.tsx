@@ -2,6 +2,16 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
+/**
+ * Sem o `.glb` real (e sem WebGL em jsdom), o loader falha e o console
+ * volta para a esfera — o caminho do avatar é testado em
+ * `LiliAvatar.test.tsx`.
+ */
+vi.mock("@/lib/avatar-loader", () => ({
+  getAvatarModelUrl: () => "/avatar/lili.glb",
+  loadAvatarModel: vi.fn().mockRejectedValue(new Error("modelo ausente")),
+}));
+
 describe("Home", () => {
   beforeEach(() => {
     document.documentElement.requestFullscreen = vi
@@ -27,10 +37,10 @@ describe("Home", () => {
       })),
     );
   });
-  it("renderiza o título do projeto", async () => {
+  it("renderiza o título da assistente", async () => {
     render(<Home />);
     expect(
-      screen.getByRole("heading", { name: "Koinonia AI Assistant" }),
+      screen.getByRole("heading", { name: "Lili AI" }),
     ).toBeInTheDocument();
     // Aguarda a consulta assíncrona do status do provedor terminar.
     await screen.findByText("rvc-local");
@@ -56,8 +66,11 @@ describe("Home", () => {
     expect(
       screen.getByRole("button", { name: "Entrar em tela cheia" }),
     ).toBeInTheDocument();
+    // Sem o modelo, o avatar falha e o console volta para a esfera.
     expect(
-      screen.getByRole("img", { name: "Esfera da assistente — em espera" }),
+      await screen.findByRole("img", {
+        name: "Esfera da assistente — em espera",
+      }),
     ).toBeInTheDocument();
     // Aguarda a consulta assíncrona do status do provedor terminar.
     await screen.findByText("rvc-local");
@@ -98,7 +111,7 @@ describe("Home", () => {
     ).not.toBeInTheDocument();
     // O título continua visível e o console ganha o enquadramento 9:16.
     expect(
-      screen.getByRole("heading", { name: "Koinonia AI Assistant" }),
+      screen.getByRole("heading", { name: "Lili AI" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveClass(
       "max-w-[calc(100dvh_*_9_/_16)]",

@@ -11,6 +11,44 @@ import ChatConversation from "./ChatConversation";
 import { DEMO_SUGGESTIONS } from "@/lib/demo-script";
 import { splitReplyIntoSegments } from "@/lib/sentences";
 
+/**
+ * O avatar real precisa de WebGL, que não existe em jsdom — por isso o
+ * `LiliAvatar` é falso aqui. Por padrão ele falha ao carregar (como
+ * acontece sem o `.glb` real) e o console volta para a esfera; com
+ * `shouldFail: false`, o avatar aparece. O carregamento real é testado
+ * em `LiliAvatar.test.tsx`.
+ */
+const mockAvatarControl = vi.hoisted(() => ({ shouldFail: true }));
+
+vi.mock("./LiliAvatar", async () => {
+  const { useEffect } = await import("react");
+  const STATE_LABEL: Record<string, string> = {
+    idle: "Avatar da Lili — em espera",
+    listening: "Avatar da Lili — ouvindo",
+    processing: "Avatar da Lili — processando",
+    speaking: "Avatar da Lili — falando",
+  };
+  return {
+    default: function MockLiliAvatar({
+      state,
+      onLoadError,
+    }: {
+      state: string;
+      getLevel: () => number;
+      onLoadError?: () => void;
+    }) {
+      useEffect(() => {
+        if (mockAvatarControl.shouldFail) {
+          onLoadError?.();
+        }
+      }, [onLoadError]);
+      return (
+        <div role="img" aria-label={STATE_LABEL[state]} data-state={state} />
+      );
+    },
+  };
+});
+
 function jsonResponse(
   body: unknown,
   status = 200,
@@ -69,6 +107,7 @@ describe("ChatConversation", () => {
     MockAudio.instances = [];
     MockAudio.playShouldFail = false;
     MockMediaRecorder.instances = [];
+    mockAvatarControl.shouldFail = true;
     vi.stubGlobal("Audio", MockAudio);
     vi.stubGlobal("MediaRecorder", MockMediaRecorder);
     URL.createObjectURL = vi.fn(() => "blob:fake-audio");
@@ -434,10 +473,39 @@ describe("ChatConversation", () => {
     expect(screen.queryByText("Olá! Tudo bem?")).not.toBeInTheDocument();
   });
 
+  it("exibe o avatar da Lili quando o modelo carrega", async () => {
+    mockAvatarControl.shouldFail = false;
+    render(<ChatConversation />);
+    expect(
+      await screen.findByRole("img", {
+        name: "Avatar da Lili — em espera",
+      }),
+    ).toHaveAttribute("data-state", "idle");
+    expect(
+      screen.queryByRole("img", {
+        name: "Esfera da assistente — em espera",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("volta para a esfera quando o avatar falha ao carregar", async () => {
+    render(<ChatConversation />);
+    expect(
+      await screen.findByRole("img", {
+        name: "Esfera da assistente — em espera",
+      }),
+    ).toHaveAttribute("data-state", "idle");
+    expect(
+      screen.queryByRole("img", { name: "Avatar da Lili — em espera" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("exibe a esfera com o estado de escuta enquanto grava", async () => {
     render(<ChatConversation />);
     expect(
-      screen.getByRole("img", { name: "Esfera da assistente — em espera" }),
+      await screen.findByRole("img", {
+        name: "Esfera da assistente — em espera",
+      }),
     ).toHaveAttribute("data-state", "idle");
     fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");

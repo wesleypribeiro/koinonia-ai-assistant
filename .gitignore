@@ -28,6 +28,13 @@ credentials.json
 *.pth
 *.index
 
+# Modelos 3D do avatar (gerados externamente; fotos e .glb da Lili
+# nunca entram no repo público)
+*.glb
+*.gltf
+*.fbx
+*.vrm
+
 # Áudio, voz e gravações pessoais
 *.wav
 *.mp3
