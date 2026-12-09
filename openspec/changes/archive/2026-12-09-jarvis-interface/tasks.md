@@ -28,7 +28,14 @@
 
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
-- [ ] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: a esfera pulsa com a voz do microfone enquanto grava e com a voz da assistente enquanto fala, e fica estática no silêncio; entrar e sair da tela cheia pelo botão e pelo Esc; conferir o histórico rolando até a mensagem mais recente numa conversa longa; conferir a interface no celular (formato vertical, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
+- [x] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: a esfera pulsa com a voz do microfone enquanto grava e com a voz da assistente enquanto fala, e fica estática no silêncio; entrar e sair da tela cheia pelo botão e pelo Esc; conferir o histórico rolando até a mensagem mais recente numa conversa longa; conferir a interface no celular (formato vertical, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
+
+  Verificado em 2026-12-09 no Fedora do Wesley, no navegador real (resposta: "Deu tudo certo"):
+  - Faixa de status com provedor `rvc-local` e modelo `Eric_Cartman_PTBR` disponível.
+  - Conversa por texto e por voz funcionando de ponta a ponta.
+  - Histórico visível com rolagem.
+  - Esfera reagindo ao áudio.
+  - Sincronização texto/áudio com resposta longa: o texto foi revelado frase a frase junto com a voz (a tarefa 1.9 já estava marcada como concluída; a confirmação no navegador fecha a verificação).
 
 ## 3. Documentação e verificação final
 
