@@ -203,12 +203,11 @@ export function findHeadBone(scene: THREE.Object3D): THREE.Object3D | null {
 }
 
 /**
- * Ângulo de descida dos ombros, em radianos (~77°): a partir da pose
- * em T (braços na horizontal), girar os ombros por este ângulo deixa
- * os braços ao lado do corpo, levemente afastados — uma postura de
- * repouso natural, não colados ao tronco.
+ * Componente lateral da direção desejada do braço: 0,25 para fora
+ * contra 1 para baixo — o ângulo de ~77° sai daqui
+ * (atan(1 / 0,25) ≈ 76°), não de uma constante de rotação.
  */
-const SHOULDER_DOWN_ANGLE = 1.35;
+const ARM_DOWN_OUTWARD = 0.25;
 
 /** Procura um osso pelo nome exato (sem diferenciar maiúsculas). */
 function findBoneByName(
@@ -224,30 +223,156 @@ function findBoneByName(
   return found;
 }
 
+/** Diagnóstico da pose de um braço (ver `poseArmsDown`). */
+export type ArmPoseSideReport = {
+  /** O ombro foi encontrado na cena. */
+  shoulderFound: boolean;
+  /** O cotovelo foi encontrado na cena. */
+  elbowFound: boolean;
+  /** A pose foi aplicada neste braço. */
+  applied: boolean;
+  /** Direção ombro→cotovelo no mundo antes da pose, arredondada a 2 casas; null quando não dá para calcular. */
+  directionBefore: [number, number, number] | null;
+  /** Direção ombro→cotovelo no mundo depois da pose, arredondada a 2 casas; null quando não dá para calcular. */
+  directionAfter: [number, number, number] | null;
+};
+
+/** Diagnóstico da pose dos dois braços (ver `poseArmsDown`). */
+export type ArmPoseReport = {
+  left: ArmPoseSideReport;
+  right: ArmPoseSideReport;
+};
+
+/** Arredonda uma direção para 2 casas decimais (para o relatório). */
+function roundDirection(direction: THREE.Vector3): [number, number, number] {
+  // O `+ 0` normaliza o `-0` do arredondamento para `0`.
+  const round = (n: number): number => Math.round(n * 100) / 100 + 0;
+  return [round(direction.x), round(direction.y), round(direction.z)];
+}
+
+/**
+ * Direção do braço no espaço do mundo (ombro→cotovelo, normalizada);
+ * null quando os dois pontos coincidem e não há direção.
+ */
+function armDirection(
+  shoulder: THREE.Object3D,
+  elbow: THREE.Object3D,
+): THREE.Vector3 | null {
+  const shoulderPos = new THREE.Vector3();
+  const elbowPos = new THREE.Vector3();
+  shoulder.getWorldPosition(shoulderPos);
+  elbow.getWorldPosition(elbowPos);
+  const direction = elbowPos.sub(shoulderPos);
+  if (direction.lengthSq() < 1e-12) {
+    return null;
+  }
+  return direction.normalize();
+}
+
+/**
+ * Repousa um braço ao lado do corpo girando o ombro pela direção real
+ * do braço no espaço do mundo: a rotação que leva a direção atual
+ * (ombro→cotovelo) até a desejada — para baixo e levemente para fora,
+ * com o lado igual ao da direção atual — é aplicada à orientação
+ * mundial do ombro, convertida para o espaço do pai do osso
+ * (`P⁻¹ · Q · P`). Assim o cálculo não depende dos eixos locais do
+ * rig: no Avaturn, o eixo Z local do ombro é o de torção do braço, e
+ * girar nele (a tentativa anterior, `rotation.z`) só torcia o braço no
+ * próprio eixo, sem tirá-lo da horizontal. Sem ombro ou sem cotovelo,
+ * registra um aviso e deixa o braço como está.
+ */
+function poseOneArm(
+  shoulder: THREE.Object3D | null,
+  elbow: THREE.Object3D | null,
+  shoulderName: string,
+  elbowName: string,
+): ArmPoseSideReport {
+  const report: ArmPoseSideReport = {
+    shoulderFound: shoulder !== null,
+    elbowFound: elbow !== null,
+    applied: false,
+    directionBefore: null,
+    directionAfter: null,
+  };
+  if (shoulder === null) {
+    console.warn(
+      `[LiliAvatar] ${shoulderName} não encontrado; braço sem pose.`,
+    );
+    return report;
+  }
+  if (elbow === null) {
+    console.warn(`[LiliAvatar] ${elbowName} não encontrado; braço sem pose.`);
+    return report;
+  }
+  const direction = armDirection(shoulder, elbow);
+  if (direction === null) {
+    console.warn(
+      `[LiliAvatar] ${shoulderName} e ${elbowName} coincidem; braço sem pose.`,
+    );
+    return report;
+  }
+  report.directionBefore = roundDirection(direction);
+  const desired = new THREE.Vector3(
+    Math.sign(direction.x) * ARM_DOWN_OUTWARD,
+    -1,
+    0,
+  ).normalize();
+  const rotation = new THREE.Quaternion().setFromUnitVectors(
+    direction,
+    desired,
+  );
+  const parentQuat = new THREE.Quaternion();
+  shoulder.parent?.getWorldQuaternion(parentQuat);
+  const factor = parentQuat
+    .clone()
+    .invert()
+    .multiply(rotation)
+    .multiply(parentQuat);
+  shoulder.quaternion.premultiply(factor);
+  report.applied = true;
+  return report;
+}
+
 /**
  * Repousa os braços ao lado do corpo, uma única vez, ao carregar o
- * modelo — antes do enquadramento. Gira os ombros em torno do eixo Z
- * com sinais opostos (`LeftShoulder` −1,35 rad, `RightShoulder`
- * +1,35 rad), partindo da pose em T.
- *
- * Pressuposto: o modelo olha para +Z e o eixo Z local dos ombros está
- * alinhado ao Z do modelo, de modo que girar em torno de Z baixa os
- * braços. Se a orientação local dos ossos for outra, o sinal pode
- * estar invertido e os braços subirem em vez de descerem — só a
- * verificação visual no navegador real confirma; nesse caso o conserto
- * é inverter os sinais (ver decisão 12 do `design.md`). A pose é
- * absoluta (não incremental), então aplicar duas vezes dá o mesmo
- * resultado, e modelos sem os ombros passam sem alteração.
+ * modelo — antes do enquadramento. Para cada lado, localiza o ombro
+ * (`LeftShoulder`/`RightShoulder`) e o cotovelo (`LeftForeArm`/
+ * `RightForeArm`, cuja origem é a articulação do cotovelo) e gira o
+ * ombro pela direção real do braço no espaço (ver `poseOneArm`). A
+ * pose é absoluta (não incremental), então aplicar duas vezes dá o
+ * mesmo resultado, e modelos sem os ombros ou sem os cotovelos passam
+ * sem alteração (com um aviso no console). Retorna o diagnóstico por
+ * braço — o componente registra no console — com as direções
+ * ombro→cotovelo antes e depois da pose.
  */
-export function poseArmsDown(scene: THREE.Object3D): void {
-  const left = findBoneByName(scene, "LeftShoulder");
-  if (left !== null) {
-    left.rotation.z = -SHOULDER_DOWN_ANGLE;
+export function poseArmsDown(scene: THREE.Object3D): ArmPoseReport {
+  scene.updateMatrixWorld(true);
+  const leftShoulder = findBoneByName(scene, "LeftShoulder");
+  const leftElbow = findBoneByName(scene, "LeftForeArm");
+  const rightShoulder = findBoneByName(scene, "RightShoulder");
+  const rightElbow = findBoneByName(scene, "RightForeArm");
+  const left = poseOneArm(
+    leftShoulder,
+    leftElbow,
+    "LeftShoulder",
+    "LeftForeArm",
+  );
+  const right = poseOneArm(
+    rightShoulder,
+    rightElbow,
+    "RightShoulder",
+    "RightForeArm",
+  );
+  scene.updateMatrixWorld(true);
+  if (leftShoulder !== null && leftElbow !== null) {
+    const after = armDirection(leftShoulder, leftElbow);
+    left.directionAfter = after === null ? null : roundDirection(after);
   }
-  const right = findBoneByName(scene, "RightShoulder");
-  if (right !== null) {
-    right.rotation.z = SHOULDER_DOWN_ANGLE;
+  if (rightShoulder !== null && rightElbow !== null) {
+    const after = armDirection(rightShoulder, rightElbow);
+    right.directionAfter = after === null ? null : roundDirection(after);
   }
+  return { left, right };
 }
 
 /**

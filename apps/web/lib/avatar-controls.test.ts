@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyBlink,
   applyJaw,
@@ -119,32 +119,77 @@ describe("findHeadBone", () => {
 });
 
 describe("poseArmsDown", () => {
-  function shoulder(name: string): THREE.Object3D {
-    const bone = new THREE.Object3D();
-    bone.name = name;
-    return bone;
+  /** Monta um braço: ombro com o cotovelo filho, apontando para o lado. */
+  function arm(
+    shoulderName: string,
+    elbowName: string,
+    elbowOffset: [number, number, number] = [0.5, 0, 0],
+  ): { shoulder: THREE.Object3D; elbow: THREE.Object3D } {
+    const shoulder = new THREE.Object3D();
+    shoulder.name = shoulderName;
+    const elbow = new THREE.Object3D();
+    elbow.name = elbowName;
+    elbow.position.set(...elbowOffset);
+    shoulder.add(elbow);
+    return { shoulder, elbow };
   }
 
-  it("baixa os dois braços com rotações de sinais opostos", () => {
-    // Ombros aninhados sob outro osso, como no rig real (Armature >
-    // Hips > Spine > ... > LeftShoulder).
+  /** Direção ombro→cotovelo no mundo, arredondada a 2 casas. */
+  function worldDirection(
+    shoulder: THREE.Object3D,
+    elbow: THREE.Object3D,
+  ): [number, number, number] {
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    shoulder.getWorldPosition(a);
+    elbow.getWorldPosition(b);
+    const direction = b.sub(a).normalize();
+    // O `+ 0` normaliza o `-0` do arredondamento para `0`.
+    const round = (n: number): number => Math.round(n * 100) / 100 + 0;
+    return [round(direction.x), round(direction.y), round(direction.z)];
+  }
+
+  it("baixa os dois braços para baixo e levemente para fora", () => {
+    const scene = new THREE.Group();
+    const left = arm("LeftShoulder", "LeftForeArm", [0.5, 0, 0]);
+    const right = arm("RightShoulder", "RightForeArm", [-0.5, 0, 0]);
+    scene.add(left.shoulder, right.shoulder);
+    const report = poseArmsDown(scene);
+    expect(report.left.applied).toBe(true);
+    expect(report.right.applied).toBe(true);
+    expect(report.left.directionBefore).toEqual([1, 0, 0]);
+    expect(report.right.directionBefore).toEqual([-1, 0, 0]);
+    expect(report.left.directionAfter).toEqual([0.24, -0.97, 0]);
+    expect(report.right.directionAfter).toEqual([-0.24, -0.97, 0]);
+    // A direção real no mundo confere com o relatório.
+    scene.updateMatrixWorld(true);
+    expect(worldDirection(left.shoulder, left.elbow)).toEqual([0.24, -0.97, 0]);
+    expect(worldDirection(right.shoulder, right.elbow)).toEqual([
+      -0.24, -0.97, 0,
+    ]);
+  });
+
+  it("funciona com o ombro sob um pai rotacionado", () => {
+    // A rotação é calculada no espaço do mundo e convertida para o
+    // espaço do pai do osso — o resultado não depende da orientação
+    // local do rig. É o caso que a tentativa anterior (rotation.z)
+    // não cobria: no Avaturn, o Z local do ombro é o eixo de torção.
     const scene = new THREE.Group();
     const spine = new THREE.Object3D();
     spine.name = "Spine2";
-    const left = shoulder("LeftShoulder");
-    const right = shoulder("RightShoulder");
-    // Valores iniciais diferentes de zero: a pose é absoluta, não soma.
-    left.rotation.set(0.1, 0.2, 0.5);
-    right.rotation.set(-0.1, 0.3, -0.5);
-    spine.add(left, right);
+    spine.rotation.set(0.2, 0.5, 0.1);
+    const left = arm("LeftShoulder", "LeftForeArm", [0.5, 0, 0]);
+    const right = arm("RightShoulder", "RightForeArm", [-0.5, 0, 0]);
+    spine.add(left.shoulder, right.shoulder);
     scene.add(spine);
-    poseArmsDown(scene);
-    expect(left.rotation.z).toBeCloseTo(-1.35, 10);
-    expect(right.rotation.z).toBeCloseTo(1.35, 10);
-    expect(left.rotation.x).toBeCloseTo(0.1, 10);
-    expect(left.rotation.y).toBeCloseTo(0.2, 10);
-    expect(right.rotation.x).toBeCloseTo(-0.1, 10);
-    expect(right.rotation.y).toBeCloseTo(0.3, 10);
+    const report = poseArmsDown(scene);
+    expect(report.left.applied).toBe(true);
+    expect(report.right.applied).toBe(true);
+    scene.updateMatrixWorld(true);
+    expect(worldDirection(left.shoulder, left.elbow)).toEqual([0.24, -0.97, 0]);
+    expect(worldDirection(right.shoulder, right.elbow)).toEqual([
+      -0.24, -0.97, 0,
+    ]);
   });
 
   it("não quebra num modelo sem os ombros", () => {
@@ -152,43 +197,68 @@ describe("poseArmsDown", () => {
     const head = new THREE.Object3D();
     head.name = "Head";
     scene.add(head);
-    expect(() => poseArmsDown(scene)).not.toThrow();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const report = poseArmsDown(scene);
+    expect(report.left.applied).toBe(false);
+    expect(report.left.shoulderFound).toBe(false);
+    expect(report.right.shoulderFound).toBe(false);
     expect(head.rotation.z).toBe(0);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("repousa o ombro presente quando só há um", () => {
     const scene = new THREE.Group();
-    scene.add(shoulder("LeftShoulder"));
-    expect(() => poseArmsDown(scene)).not.toThrow();
-    const left = scene.getObjectByName("LeftShoulder");
-    expect(left?.rotation.z).toBeCloseTo(-1.35, 10);
+    const left = arm("LeftShoulder", "LeftForeArm", [0.5, 0, 0]);
+    scene.add(left.shoulder);
+    const report = poseArmsDown(scene);
+    expect(report.left.applied).toBe(true);
+    expect(report.right.applied).toBe(false);
+    expect(report.right.shoulderFound).toBe(false);
+    scene.updateMatrixWorld(true);
+    expect(worldDirection(left.shoulder, left.elbow)).toEqual([0.24, -0.97, 0]);
+  });
+
+  it("não quebra sem o cotovelo e deixa o braço como está", () => {
+    const scene = new THREE.Group();
+    const shoulder = new THREE.Object3D();
+    shoulder.name = "LeftShoulder";
+    shoulder.rotation.set(0.1, 0.2, 0.3);
+    scene.add(shoulder);
+    const before = shoulder.quaternion.clone();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const report = poseArmsDown(scene);
+    expect(report.left.applied).toBe(false);
+    expect(report.left.shoulderFound).toBe(true);
+    expect(report.left.elbowFound).toBe(false);
+    expect(shoulder.quaternion.equals(before)).toBe(true);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("não altera outros ossos", () => {
     const scene = new THREE.Group();
     const head = new THREE.Object3D();
     head.name = "Head";
-    const arm = new THREE.Object3D();
-    arm.name = "LeftArm";
-    scene.add(shoulder("LeftShoulder"), shoulder("RightShoulder"), head, arm);
+    const left = arm("LeftShoulder", "LeftForeArm", [0.5, 0, 0]);
+    const right = arm("RightShoulder", "RightForeArm", [-0.5, 0, 0]);
+    scene.add(left.shoulder, right.shoulder, head);
     poseArmsDown(scene);
     expect(head.rotation.z).toBe(0);
-    expect(arm.rotation.z).toBe(0);
+    expect(head.quaternion.equals(new THREE.Quaternion())).toBe(true);
   });
 
   it("aplicar duas vezes dá o mesmo resultado", () => {
     const scene = new THREE.Group();
-    scene.add(shoulder("LeftShoulder"), shoulder("RightShoulder"));
-    poseArmsDown(scene);
-    poseArmsDown(scene);
-    expect(scene.getObjectByName("LeftShoulder")?.rotation.z).toBeCloseTo(
-      -1.35,
-      10,
-    );
-    expect(scene.getObjectByName("RightShoulder")?.rotation.z).toBeCloseTo(
-      1.35,
-      10,
-    );
+    const left = arm("LeftShoulder", "LeftForeArm", [0.5, 0, 0]);
+    const right = arm("RightShoulder", "RightForeArm", [-0.5, 0, 0]);
+    scene.add(left.shoulder, right.shoulder);
+    const first = poseArmsDown(scene);
+    const second = poseArmsDown(scene);
+    expect(second.left.directionAfter).toEqual(first.left.directionAfter);
+    expect(second.right.directionAfter).toEqual(first.right.directionAfter);
+    expect(second.left.directionBefore).toEqual(first.left.directionAfter);
+    expect(second.right.directionBefore).toEqual(first.right.directionAfter);
   });
 });
 

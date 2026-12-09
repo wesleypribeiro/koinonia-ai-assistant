@@ -109,17 +109,47 @@ describe("LiliAvatar", () => {
   });
 
   it("baixa os braços ao carregar o modelo", async () => {
+    // Ombros com os cotovelos filhos, apontando para os lados (pose T).
     const scene = new THREE.Group();
     const left = new THREE.Object3D();
     left.name = "LeftShoulder";
+    const leftElbow = new THREE.Object3D();
+    leftElbow.name = "LeftForeArm";
+    leftElbow.position.set(0.5, 0, 0);
+    left.add(leftElbow);
     const right = new THREE.Object3D();
     right.name = "RightShoulder";
+    const rightElbow = new THREE.Object3D();
+    rightElbow.name = "RightForeArm";
+    rightElbow.position.set(-0.5, 0, 0);
+    right.add(rightElbow);
     scene.add(left, right);
     mockedLoad.mockResolvedValue({ scene } as never);
     render(<LiliAvatar state="idle" getLevel={() => 0} />);
     await screen.findByTestId("avatar-canvas");
-    await waitFor(() => expect(left.rotation.z).toBeCloseTo(-1.35, 10));
-    expect(right.rotation.z).toBeCloseTo(1.35, 10);
+    // A direção ombro→cotovelo no mundo aponta para baixo e levemente
+    // para fora depois da pose (a direção é invariante ao enquadramento
+    // — escala e translação uniformes não a mudam).
+    await waitFor(() => {
+      scene.updateMatrixWorld(true);
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+      left.getWorldPosition(a);
+      leftElbow.getWorldPosition(b);
+      const leftDirection = b.sub(a).normalize();
+      expect(leftDirection.x).toBeCloseTo(0.24, 2);
+      expect(leftDirection.y).toBeCloseTo(-0.97, 2);
+      expect(leftDirection.z).toBeCloseTo(0, 2);
+    });
+    scene.updateMatrixWorld(true);
+    const c = new THREE.Vector3();
+    const d = new THREE.Vector3();
+    right.getWorldPosition(c);
+    rightElbow.getWorldPosition(d);
+    const rightDirection = d.sub(c).normalize();
+    expect(rightDirection.x).toBeCloseTo(-0.24, 2);
+    expect(rightDirection.y).toBeCloseTo(-0.97, 2);
+    expect(rightDirection.z).toBeCloseTo(0, 2);
   });
 
   it("renderiza o container com prefers-reduced-motion", async () => {

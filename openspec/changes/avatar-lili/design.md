@@ -64,6 +64,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** gerar o avatar é um trabalho de ferramenta especializada (reconstrução facial, rig, blendshapes) que não cabe no repositório — o projeto só consome o arquivo final, como consome o `.pth`/`.index` do RVC. Servir o arquivo localmente mantém o aplicativo autocontido: depois da geração, nenhuma foto, modelo ou áudio sai do computador para exibir o avatar.
 
 **Alternativas consideradas:**
+
 - Gerar o avatar por SDK dentro do aplicativo (upload de foto no navegador) — rejeitado: exporia o fluxo de geração (e a foto) dentro do app e amarraria o projeto ao SDK de um fornecedor; a geração é um evento único, não um recurso do aplicativo.
 - Hospedar o `.glb` na URL do gerador — rejeitado: dependeria do serviço externo toda vez que a página abre, e o avatar deixaria de funcionar sem internet ou se o link mudar.
 - Modelar o avatar à mão (Blender) — rejeitado: exige habilidade de modelagem 3D que o projeto não tem; a geração por foto é o caminho pedido por Wesley.
@@ -75,9 +76,10 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** reutilizar o slot, os estados e a fonte de nível da esfera é o menor caminho que preserva tudo o que já foi verificado: o `ChatConversation` já orquestra microfone, reprodução segmentada e sincronização texto/áudio, e o avatar só consome os mesmos sinais. O padrão de animação fora do React é o mesmo da esfera, já testado.
 
 **Alternativas consideradas:**
+
 - Canvas 2D com a foto animada — rejeitado: não entrega o 3D pedido por Wesley.
 - `<model-viewer>` (web component do Google) — rejeitado: renderiza o modelo, mas o controle fino dos morph targets por quadro e a integração com o estado da conversa são mais simples com o fiber, que já é o padrão React do projeto.
-- Manter a esfera e colocar o avatar ao lado — rejeitado: dois centros visuais competem na tela e no quadro do Reels; o pedido é que a Lili *seja* a cara do assistente, não um enfeite a mais.
+- Manter a esfera e colocar o avatar ao lado — rejeitado: dois centros visuais competem na tela e no quadro do Reels; o pedido é que a Lili _seja_ a cara do assistente, não um enfeite a mais.
 
 ### 3. Lip-sync por amplitude no MVP (boca segue o RMS)
 
@@ -86,6 +88,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** o nível RMS já existe, já é medido em tempo real e já está ligado à reprodução por trecho — é o lip-sync mais simples que funciona com a arquitetura atual, sem análise de áudio nem dependência nova. A limitação (boca sem fonemas) é documentada na proposta e na spec, e o caminho de evolução (Rhubarb) está mapeado.
 
 **Alternativas consideradas:**
+
 - Visemas com Rhubarb WASM já no MVP — rejeitado: adiciona dependência, latência por trecho e a incógnita do pt-BR; o MVP precisa primeiro provar que o avatar renderiza e se move.
 - Boca por análise de frequência (vogais por FFT) — rejeitado: mais complexo que o RMS sem chegar perto da precisão de visemas; o meio-termo não vale o custo.
 
@@ -96,6 +99,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** o idle procedural funciona com qualquer modelo rigado com os blendshapes padrão, sem depender de clipes de animação que o gerador pode ou não exportar. É o mínimo para o avatar parecer vivo sem falar.
 
 **Alternativas consideradas:**
+
 - Clipe de animação idle exportado pelo gerador — rejeitado: depende do que cada ferramenta exporta; se o modelo não trouxer o clipe, o avatar ficaria parado.
 - Avatar totalmente estático fora da fala — rejeitado: um rosto parado no centro da tela parece quebrado, não "em espera".
 
@@ -106,6 +110,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** o modelo é um arquivo local fornecido manualmente — um clone novo não tem o arquivo. A interface não pode quebrar por isso; a esfera é o comportamento verificado que já existe, e mantê-la como fallback preserva o aplicativo funcionando em qualquer máquina.
 
 **Alternativas consideradas:**
+
 - Erro visível pedindo o modelo — rejeitado: transformaria um arquivo opcional num bloqueio da conversa.
 - Placeholder estático (foto ou silhueta) — rejeitado: a esfera já é o placeholder animado e verificado do projeto.
 
@@ -118,6 +123,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** a persona é apresentação; o projeto é o repositório e o serviço. Separar os dois evita renomear o que é contrato (endpoints, cabeçalhos, `service`) e o que é medição (benchmarks), e deixa claro que a voz da Lili (modelo RVC) é outro trabalho.
 
 **Alternativas consideradas:**
+
 - Renomear o repo e o projeto para "lili-ai" — rejeitado: o projeto é da Koinonia Dev e o Reels é sobre ela; o pedido do Wesley é renomear a assistente, não o projeto.
 - Trocar os textos de benchmark junto — rejeitado: quebraria a comparabilidade das medições já registradas (ver decisão 6).
 - Manter "Koinonia" na saudação do system prompt — rejeitado: a assistente se apresentaria com o nome errado.
@@ -129,6 +135,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** o `.gitignore` é a barreira que impede o acidente — um `git add .` não pode levar o modelo nem as fotos. O padrão já existe no projeto para os modelos de voz; estendê-lo ao avatar mantém uma única regra: nada que identifique a Lili é versionado.
 
 **Alternativas consideradas:**
+
 - Guardar o modelo fora de `public/` e servir pelo backend — rejeitado: o backend não serve arquivos estáticos e o avatar é um asset do frontend; servir pelo backend criaria um endpoint novo sem necessidade.
 - Versionar o modelo com Git LFS — rejeitado: o repositório é público; LFS não resolve a privacidade, só o tamanho.
 
@@ -139,6 +146,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** segue as decisões 7 e a auditoria da `jarvis-interface`; o avatar é apresentação, e a informação de estado já existe em texto.
 
 **Alternativas consideradas:**
+
 - Anunciar o estado da boca por `aria-live` — rejeitado: a boca muda a cada quadro; anunciar isso seria ruído para o leitor de tela.
 
 ### 9. Testes com mocks, sem WebGL nem navegador real
@@ -154,6 +162,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Racional:** o lip-sync por amplitude e o piscar dependem dos blendshapes do modelo; sem eles, não há o que animar — o código degrada com graça para "sem morfologia de boca", mas o resultado é um avatar parado, que é exatamente o defeito encontrado. Escolher o tipo certo na geração é mais barato que qualquer contorno em código. A correção do código que acompanhou o defeito (nomes de morph comparados normalizados e idle com amplitudes visíveis) não substitui o T2: ela só garante que o T2 seja aproveitado por inteiro e que o próximo diagnóstico seja rápido.
 
 **Alternativas consideradas:**
+
 - Animar a boca do T1 por outro meio (ex.: escalar a região da boca) — rejeitado: sem morph nem osso da mandíbula, qualquer deformação seria artificial e de baixa qualidade.
 - Aceitar o T1 e abrir mão do lip-sync — rejeitado: a boca que acompanha a fala é o requisito central da change.
 
@@ -166,19 +175,22 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Limitação honesta:** como o container é quadrado, a meia-largura visível é igual à meia-altura — os braços ficam fora do quadro a partir do cotovelo, mas ombros e parte do braço continuam visíveis, como num retrato de meio corpo. Esconder os braços por completo exigiria um viewport mais estreito que alto (mudar o tamanho do container) ou reposar os braços no rig (mudar a pose do modelo) — os dois fora do pedido, que é só enquadramento. A verificação 4.1 confirma visualmente se o corte ficou bom.
 
 **Alternativas consideradas:**
+
 - Reposar os braços por rotação dos ossos dos ombros — rejeitado na época: o pedido era enquadramento, não mudar a pose do rig; rotacionar ossos fora do idle previsto pode conflitar com as animações do modelo. **Revertido pela decisão 12:** a verificação visual mostrou que o enquadramento sozinho não tirou os braços em T do quadro quadrado, e o Wesley pediu para baixar os braços.
 - Estreitar o canvas dentro do container quadrado — rejeitado: deixaria faixas vazias nas laterais e mudaria o layout do console; o corte pela câmera já tira a pose estranha do quadro.
 - Manter o corpo inteiro — rejeitado: é exatamente o que o Wesley pediu para mudar.
 
 ### 12. Braços baixados ao lado do corpo por rotação dos ombros
 
-**Decisão:** ao carregar o modelo, os braços são baixados para o lado do corpo por rotação dos ossos dos ombros (`poseArmsDown`, em `apps/web/lib/avatar-controls.ts`): `LeftShoulder.rotation.z = -1,35 rad` e `RightShoulder.rotation.z = +1,35 rad` (~77°, braços levemente afastados do corpo, uma postura de repouso natural). A pose é aplicada uma única vez, antes do enquadramento, e é absoluta (não incremental), então reaplicar não acumula; modelos sem os ombros passam sem alteração. O enquadramento cintura-para-cima (decisão 11), a boca, o idle, o fallback e a acessibilidade não mudam.
+**Decisão:** ao carregar o modelo, os braços são baixados para o lado do corpo por rotação dos ombros calculada a partir da direção real do braço no espaço do mundo (`poseArmsDown`, em `apps/web/lib/avatar-controls.ts`): para cada lado, a direção ombro→cotovelo (`LeftShoulder`→`LeftForeArm`, `RightShoulder`→`RightForeArm`) é levada até a desejada — para baixo e levemente para fora, `(±0,25, −1, 0)` normalizada (~77° a partir da horizontal) — com o quatérnio de `setFromUnitVectors`, aplicado ao ombro no espaço do pai do osso (`P⁻¹ · Q · P`). A pose é aplicada uma única vez, antes do enquadramento, e é absoluta (não incremental), então reaplicar não acumula; modelos sem os ombros ou sem os cotovelos passam sem alteração (com um aviso no console). A função retorna um relatório por braço e o componente registra no console `[LiliAvatar] braços:` (aplicado? + direções antes/depois). O enquadramento cintura-para-cima (decisão 11), a boca, o idle, o fallback e a acessibilidade não mudam.
 
-**Racional:** o enquadramento sozinho não tirou os braços em T do quadro quadrado — na verificação visual (18:29 -03), os braços abertos continuavam visíveis e a pose parecia estranha. Baixar os braços no rig resolve na origem, sem mudar o tamanho do container nem o enquadramento, e os braços ao lado do corpo aparecem no quadro como num retrato de meio corpo.
+**Racional:** o enquadramento sozinho não tirou os braços em T do quadro quadrado — na verificação visual (18:29 -03), os braços abertos continuavam visíveis e a pose parecia estranha. A primeira tentativa de baixar os braços (`7dee2d0`, `rotation.z` com sinais opostos) não funcionou no navegador real (print 18:50 -03): os braços continuaram exatamente em T, porque o eixo Z local do ombro no rig do Avaturn é o eixo de torção do braço, não o de balanço — girar nele só torce o braço no próprio eixo, invisível de frente. Girar pela direção real do braço no espaço resolve na origem, sem assumir nada sobre os eixos locais do rig e sem mudar o tamanho do container nem o enquadramento; os braços ao lado do corpo aparecem no quadro como num retrato de meio corpo.
 
-**Risco honesto:** a rotação pressupõe que o modelo olha para +Z e que o eixo Z local dos ombros está alinhado ao Z do modelo; se a orientação local dos ossos for outra, o sinal pode estar invertido e os braços subirem em vez de descerem. Só a verificação visual no navegador real confirma — se os braços aparecerem para cima, o conserto é inverter os sinais. O ângulo é uma constante nomeada (`SHOULDER_DOWN_ANGLE`) para esse ajuste ser trivial, e a tarefa 4.1 registra o alerta.
+**Risco honesto:** a pose depende dos nós `LeftForeArm`/`RightForeArm` existirem no modelo (a origem deles é a articulação do cotovelo) — se um rig futuro não os trouxer, o braço fica sem pose e o console registra o aviso; a verificação visual no navegador real continua sendo o critério, e a linha `[LiliAvatar] braços:` no console diz se a pose foi encontrada e aplicada. O ângulo de ~77° sai da direção desejada (`±0,25, −1, 0`), não de uma constante de rotação.
 
 **Alternativas consideradas:**
+
+- Rotação em torno do eixo Z local (`rotation.z`, tentativa `7dee2d0`) — já tentado e descartado: no rig do Avaturn o Z local é o eixo de torção, então os braços ficaram em T no navegador real.
 - Enquadramento sozinho — já tentado (decisão 11) e insuficiente: os braços em T continuam no quadro quadrado.
 - Estreitar o container para um retrato vertical — rejeitado: mudaria o layout do console e o slot da esfera; o pedido é tirar a pose estranha, não mudar o tamanho do quadro.
 - Gerar o modelo já com os braços baixos no Avaturn — rejeitado: o Hub não oferece escolha de pose na exportação; a pose em T é a do modelo exportado.
@@ -193,7 +205,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 - **Novas dependências 3D (`three`, `@react-three/fiber`)** → Mitigação: são as bibliotecas padrão para 3D em React; o tamanho do bundle e o tempo de carregamento do modelo são medidos na implementação e registrados (tarefa 1.8); o fallback garante que a página abre mesmo sem o modelo.
 - **Next.js 16.5.1 com breaking changes** → Mitigação: a implementação SHALL ler o guia em `node_modules/next/dist/docs/` antes de escrever código (regra do `apps/web/AGENTS.md`) e verificar a compatibilidade do `@react-three/fiber` com o React 19.
 - **O avatar só pode ser validado com o modelo real num navegador real** → Mitigação: as funções de movimento são puras e testadas; a tarefa 4.1 no navegador real é o critério de aceitação; sem ela, a change não é arquivada.
-- **O sinal da rotação dos ombros pode estar invertido** → Mitigação: o ângulo é uma constante nomeada (`SHOULDER_DOWN_ANGLE`) e a pose é absoluta; a verificação 4.1 decide visualmente, e o conserto é inverter os sinais (ver decisão 12).
+- **A pose dos braços depende dos nós do cotovelo no rig** → Mitigação: sem `LeftForeArm`/`RightForeArm` o braço fica sem pose (com aviso no console) e a conversa continua; a rotação é calculada pela direção real do braço no espaço, sem depender dos eixos locais do rig; a verificação 4.1 decide visualmente com a linha `[LiliAvatar] braços:` no console (ver decisão 12).
 
 ## Migration Plan
 

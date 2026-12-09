@@ -40,9 +40,10 @@ import type { OrbState } from "./AudioOrb";
  * O enquadramento é da cintura para cima: a câmera mira o centro da
  * região cintura–cabeça e a distância sai da bounding box do modelo
  * (ver `computeWaistUpFraming`). Os braços são baixados ao lado do
- * corpo ao carregar o modelo (`poseArmsDown`, rotação dos ombros),
- * então no quadro aparece o torso com os braços ao lado, como num
- * retrato de meio corpo.
+ * corpo ao carregar o modelo (`poseArmsDown` gira os ombros pela
+ * direção real do braço no espaço do mundo, sem assumir os eixos
+ * locais do rig), então no quadro aparece o torso com os braços ao
+ * lado, como num retrato de meio corpo.
  *
  * A renderização real só pode ser validada num navegador com WebGL
  * (tarefa 4.1); em jsdom, os testes usam o loader e o Canvas falsos.
@@ -104,7 +105,22 @@ function AvatarScene({
   // da bounding box real; sem enquadramento válido, fica a posição
   // padrão do `<Canvas>` e o modelo aparece inteiro.
   useEffect(() => {
-    poseArmsDown(gltf.scene);
+    const arms = poseArmsDown(gltf.scene);
+    // Diagnóstico imediato no console: mostra se cada braço foi
+    // encontrado e aplicado e a direção do braço antes/depois da pose
+    // — o próximo teste no navegador diz aqui se a pose pegou.
+    console.info("[LiliAvatar] braços:", {
+      esquerdo: arms.left.applied,
+      direito: arms.right.applied,
+      direçãoAntes: {
+        esquerdo: arms.left.directionBefore,
+        direito: arms.right.directionBefore,
+      },
+      direçãoDepois: {
+        esquerdo: arms.left.directionAfter,
+        direito: arms.right.directionAfter,
+      },
+    });
     frameAvatar(gltf.scene);
     const framing = computeWaistUpFraming(
       new THREE.Box3().setFromObject(gltf.scene),
