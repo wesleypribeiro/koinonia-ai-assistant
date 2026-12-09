@@ -4,9 +4,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatConversation from "./ChatConversation";
+import { DEMO_SUGGESTIONS } from "@/lib/demo-script";
 import { splitReplyIntoSegments } from "@/lib/sentences";
 
 function jsonResponse(
@@ -362,5 +364,40 @@ describe("ChatConversation", () => {
     });
     await sendText("Oi, tudo bem?");
     expect(history.scrollTop).toBe(500);
+  });
+
+  it("não exibe o painel de demonstração fora do modo de gravação", () => {
+    render(<ChatConversation />);
+    expect(
+      screen.queryByRole("region", {
+        name: "Sugestões para a demonstração",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("exibe o painel de demonstração em modo de gravação", () => {
+    render(<ChatConversation recording />);
+    expect(
+      screen.getByRole("region", {
+        name: "Sugestões para a demonstração",
+      }),
+    ).toBeInTheDocument();
+    for (const suggestion of DEMO_SUGGESTIONS) {
+      expect(
+        screen.getByRole("button", { name: suggestion }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("envia a sugestão como mensagem ao clicar nela em modo de gravação", async () => {
+    render(<ChatConversation recording />);
+    fireEvent.click(screen.getByRole("button", { name: DEMO_SUGGESTIONS[0] }));
+    // O texto aparece no botão de sugestão e na mensagem enviada; a
+    // asserção olha só o histórico para não confundir os dois.
+    const history = screen.getByRole("list", {
+      name: "Histórico da sessão",
+    });
+    expect(within(history).getByText(DEMO_SUGGESTIONS[0])).toBeInTheDocument();
+    await screen.findByText("Olá! Tudo bem?");
   });
 });

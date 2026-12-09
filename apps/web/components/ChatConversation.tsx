@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AudioOrb, { type OrbState } from "./AudioOrb";
+import DemoScript from "./DemoScript";
 import {
   createElementLevelSource,
   createMicrophoneLevelSource,
@@ -27,9 +28,17 @@ import { splitReplyIntoSegments } from "@/lib/sentences";
  * revelado mesmo assim, e a resposta escrita nunca se perde. Uma falha
  * em qualquer etapa exibe erro explícito e nunca apaga o histórico: a
  * mensagem do usuário permanece mesmo se o LLM falhar.
+ *
+ * Em modo de gravação (change reels-recording, prop `recording`), o
+ * painel de demonstração aparece acima do compositor: clicar numa
+ * sugestão envia a fala pela conversa normal.
  */
 
 type Status = "idle" | "listening" | "processing" | "speaking";
+
+type ChatConversationProps = {
+  recording?: boolean;
+};
 
 const STATUS_LABEL: Record<Exclude<Status, "idle">, string> = {
   listening: "Ouvindo…",
@@ -37,7 +46,9 @@ const STATUS_LABEL: Record<Exclude<Status, "idle">, string> = {
   speaking: "Falando…",
 };
 
-export default function ChatConversation() {
+export default function ChatConversation({
+  recording = false,
+}: ChatConversationProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -315,6 +326,13 @@ export default function ChatConversation() {
       )}
       {rvcNotice !== null && (
         <p className="text-sm text-amber-400">{rvcNotice}</p>
+      )}
+
+      {recording && (
+        <DemoScript
+          disabled={busy}
+          onSelect={(text) => void sendMessage(text)}
+        />
       )}
 
       <form

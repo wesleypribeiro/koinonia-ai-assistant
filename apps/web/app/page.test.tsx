@@ -1,9 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
 describe("Home", () => {
   beforeEach(() => {
+    document.documentElement.requestFullscreen = vi
+      .fn()
+      .mockResolvedValue(undefined);
+    document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -64,5 +68,67 @@ describe("Home", () => {
     expect(
       screen.getByRole("link", { name: "Pular para a conversa" }),
     ).toHaveAttribute("href", "#conversa");
+  });
+
+  it("exibe o botão de gravação do Reels fora do modo de gravação", async () => {
+    render(<Home />);
+    expect(
+      screen.getByRole("button", { name: "Gravar Reels" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Gravando")).not.toBeInTheDocument();
+    await screen.findByText("rvc-local");
+  });
+
+  it("modo de gravação esconde os elementos técnicos e enquadra em 9:16", async () => {
+    render(<Home />);
+    await screen.findByText("rvc-local");
+    fireEvent.click(screen.getByRole("button", { name: "Gravar Reels" }));
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Parar gravação" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Gravando")).toBeInTheDocument();
+    // Faixa de status, rodapé e botão de tela cheia somem da tela.
+    expect(screen.queryByText("rvc-local")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("http://localhost:8000", { selector: "code" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Entrar em tela cheia" }),
+    ).not.toBeInTheDocument();
+    // O título continua visível e o console ganha o enquadramento 9:16.
+    expect(
+      screen.getByRole("heading", { name: "Koinonia AI Assistant" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveClass(
+      "max-w-[calc(100dvh_*_9_/_16)]",
+    );
+    // O painel de demonstração aparece em modo de gravação.
+    expect(
+      screen.getByRole("region", {
+        name: "Sugestões para a demonstração",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("desativar a gravação restaura a interface e sai da tela cheia", async () => {
+    render(<Home />);
+    await screen.findByText("rvc-local");
+    fireEvent.click(screen.getByRole("button", { name: "Gravar Reels" }));
+    fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
+    expect(document.exitFullscreen).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Gravar Reels" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Gravando")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Entrar em tela cheia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("http://localhost:8000", { selector: "code" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveClass(
+      "max-w-[calc(100dvh_*_9_/_16)]",
+    );
   });
 });

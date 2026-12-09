@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
 
 /**
  * Botão de modo tela cheia (change jarvis-interface).
  *
  * Alterna a Fullscreen API do navegador e sincroniza o estado com o
  * evento `fullscreenchange` — sair com o Esc do navegador atualiza o
- * botão. As chamadas são guardadas para não quebrar onde a API não
- * existe; entrar em tela cheia pode falhar sem gesto do usuário.
+ * botão. As chamadas usam o helper de `lib/fullscreen.ts`, guardado
+ * para não quebrar onde a API não existe; entrar em tela cheia pode
+ * falhar sem gesto do usuário.
  */
 
 export default function FullscreenToggle() {
@@ -23,20 +25,11 @@ export default function FullscreenToggle() {
   }, []);
 
   const toggle = useCallback(async () => {
-    try {
-      if (document.fullscreenElement) {
-        if (typeof document.exitFullscreen === "function") {
-          await document.exitFullscreen();
-        }
-        return;
-      }
-      if (typeof document.documentElement.requestFullscreen === "function") {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch {
-      // A falha (ex.: sem gesto do usuário) não quebra a página; o
-      // estado continua sincronizado pelo evento fullscreenchange.
+    if (document.fullscreenElement) {
+      await exitFullscreen();
+      return;
     }
+    await enterFullscreen();
   }, []);
 
   return (

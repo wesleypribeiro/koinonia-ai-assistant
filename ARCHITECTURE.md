@@ -35,10 +35,14 @@ koinonia-ai-assistant/
 │   │   │   ├── AudioOrb.test.tsx
 │   │   │   ├── ChatConversation.tsx    # Conversa texto/voz, estados e erros
 │   │   │   ├── ChatConversation.test.tsx
+│   │   │   ├── DemoScript.tsx          # Painel de demonstração (modo de gravação)
+│   │   │   ├── DemoScript.test.tsx
 │   │   │   ├── FullscreenToggle.tsx    # Botão de modo tela cheia
 │   │   │   ├── FullscreenToggle.test.tsx
 │   │   │   ├── ProviderStatus.tsx      # Faixa de status do provedor de voz
-│   │   │   └── ProviderStatus.test.tsx
+│   │   │   ├── ProviderStatus.test.tsx
+│   │   │   ├── RecordingToggle.tsx     # Botão do modo de gravação
+│   │   │   └── RecordingToggle.test.tsx
 │   │   ├── eslint.config.mjs
 │   │   ├── lib/
 │   │   │   ├── api.ts        # Cliente HTTP: /chat, /transcribe, /synthesize, /health
@@ -47,6 +51,10 @@ koinonia-ai-assistant/
 │   │   │   ├── audio-level.test.ts
 │   │   │   ├── config.ts     # Config pública validada com Zod
 │   │   │   ├── config.test.ts
+│   │   │   ├── demo-script.ts      # Falas fixas de demonstração (Reels)
+│   │   │   ├── demo-script.test.ts
+│   │   │   ├── fullscreen.ts       # Helper da Fullscreen API
+│   │   │   ├── fullscreen.test.ts
 │   │   │   ├── sentences.ts  # Divisão da resposta em trechos por frase
 │   │   │   └── sentences.test.ts
 │   │   ├── next-env.d.ts   # Gerado pelo Next.js
@@ -151,9 +159,20 @@ Implementada na change `jarvis-interface` (só frontend; o backend não muda):
 - `components/AudioOrb.tsx` — esfera animada do console: anéis concêntricos e núcleo ciano cuja escala e brilho seguem o nível de áudio real. O nível é lido por `requestAnimationFrame` e escrito direto no DOM (sem re-render por quadro); o mapeamento nível → estilo é a função pura `levelToOrbStyle`, testável sem animação. `role="img"` com `aria-label` do estado; `prefers-reduced-motion` desativa a animação.
 - `lib/audio-level.ts` — fontes de nível de áudio com Web Audio `AnalyserNode`: `createMicrophoneLevelSource(stream)` (microfone, sem ligação à saída) e `createElementLevelSource(element)` (reprodução, com o analisador ligado à saída para o áudio continuar audível). Nível = RMS 0–1 com média móvel exponencial e piso de silêncio. A criação é tolerante: sem Web Audio, a fonte devolve nível 0.
 - `components/ChatConversation.tsx` — integra a esfera (fonte do microfone enquanto grava, fonte do elemento de áudio enquanto reproduz), o histórico como área rolável dedicada com rolagem automática para a mensagem mais recente e o compositor. A reprodução segmentada, os indicadores de latência e o tratamento de erros não mudam; o texto de cada trecho é revelado no histórico quando o áudio dele começa a tocar, e o texto restante é revelado mesmo se a voz falhar.
-- `components/FullscreenToggle.tsx` — botão que alterna a Fullscreen API, com estado sincronizado pelo evento `fullscreenchange`.
+- `components/FullscreenToggle.tsx` — botão que alterna a Fullscreen API (chamadas guardadas em `lib/fullscreen.ts`), com estado sincronizado pelo evento `fullscreenchange`.
 - `components/ProviderStatus.tsx` — mesmo comportamento (consulta ao `/health`, atualização manual), como faixa compacta no cabeçalho do console.
 - `app/page.tsx` — layout console: tema escuro fixo, coluna única mobile-first, `h-dvh`, safe-area no topo e embaixo, skip link para a conversa.
+
+## Modo de gravação (Reels)
+
+Implementado na change `reels-recording` (só frontend; o backend não muda):
+
+- `app/page.tsx` — estado `recording` na página: em modo de gravação, a faixa de status do provedor, o rodapé com a URL do backend e o botão de tela cheia não são renderizados, o título continua visível, aparece o indicador "Gravando" (ponto vermelho + texto) e o console ganha `max-w-[calc(100dvh_*_9_/_16)]` centralizado (enquadramento 9:16). Ativar a gravação entra em tela cheia e desativar sai dela; sair da tela cheia pelo Esc não desativa o modo de gravação.
+- `components/RecordingToggle.tsx` — botão "Gravar Reels" / "Parar gravação" com `aria-pressed`; só alterna o estado, a tela cheia é efeito colateral na página.
+- `components/DemoScript.tsx` — painel de demonstração (só em modo de gravação): um botão por fala fixa; o clique envia a mensagem pelo `sendMessage` da conversa; botões desativados enquanto a conversa está ocupada.
+- `lib/demo-script.ts` — lista fixa `DEMO_SUGGESTIONS` (5 falas em português brasileiro).
+- `lib/fullscreen.ts` — helper `enterFullscreen()` / `exitFullscreen()` com chamadas guardadas, usado pelo botão de tela cheia e pelo modo de gravação.
+- O modo de gravação não captura vídeo no navegador: só prepara a tela para captura externa.
 
 ## Configuração e segurança
 

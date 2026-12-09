@@ -4,14 +4,23 @@
 
 ## 1. Frontend — modo de gravação, enquadramento 9:16 e fluxo de demonstração
 
-- [ ] 1.1 Criar `apps/web/lib/fullscreen.ts` com `enterFullscreen()` e `exitFullscreen()` — chamadas guardadas à Fullscreen API (`typeof ... === "function"`), que silenciam a falha e devolvem `Promise<void>`; e testes em `apps/web/lib/fullscreen.test.ts` com `document` falso (API presente, API ausente, falha na chamada)
-- [ ] 1.2 Atualizar `apps/web/components/FullscreenToggle.tsx` para usar o helper de `lib/fullscreen.ts`, sem mudar o comportamento (sincronização por `fullscreenchange`, `aria-pressed`, rótulo visível); atualizar `apps/web/components/FullscreenToggle.test.tsx` se necessário
-- [ ] 1.3 Criar `apps/web/components/RecordingToggle.tsx`: botão com `aria-pressed` e rótulo visível ("Gravar Reels" / "Parar gravação"), que chama `onToggle`; e testes em `apps/web/components/RecordingToggle.test.tsx` (rótulo e `aria-pressed` por estado, chamada de `onToggle`)
-- [ ] 1.4 Criar `apps/web/lib/demo-script.ts` com a lista fixa `DEMO_SUGGESTIONS: string[]` (5 falas em português brasileiro — apresentação, capacidades, o que é um modelo RVC, piada curta, curiosidade sobre o espaço) e testes em `apps/web/lib/demo-script.test.ts` (5 falas, não vazias)
-- [ ] 1.5 Criar `apps/web/components/DemoScript.tsx`: painel com rótulo de seção e um botão por sugestão, que chama `onSelect(text)` ao clicar; botões desativados quando `disabled` é verdadeiro; e testes em `apps/web/components/DemoScript.test.tsx` (clique chama `onSelect` com o texto, botões desativados quando ocupado)
-- [ ] 1.6 Atualizar `apps/web/components/ChatConversation.tsx`: receber a prop `recording: boolean` e renderizar o painel de demonstração só em modo de gravação, ligando `onSelect` ao `sendMessage` existente; atualizar `apps/web/components/ChatConversation.test.tsx` (painel ausente fora do modo de gravação, presente em modo de gravação, sugestão envia a mensagem)
-- [ ] 1.7 Atualizar `apps/web/app/page.tsx`: estado `recording` na página, com o botão de gravação no cabeçalho (ao lado do botão de tela cheia) e o indicador "Gravando" (ponto vermelho `aria-hidden` + texto, nunca só a cor); em modo de gravação, a faixa de status do provedor, o rodapé com a URL do backend e o botão de tela cheia NÃO são renderizados, o título continua visível, o console ganha `max-w-[calc(100dvh*9/16)]` centralizado e ativar a gravação chama `enterFullscreen()` (desativar chama `exitFullscreen()`); sair da tela cheia pelo Esc NÃO desativa o modo de gravação; atualizar `apps/web/app/page.test.tsx`
-- [ ] 1.8 Auditoria de acessibilidade e responsividade do modo de gravação com as skills `ui-ux-pro-max`, `web-design-guidelines` e `frontend-design`: contraste ≥ 4,5:1, alvos de toque ≥ 44×44 px, foco visível, rótulos em todos os controles novos, `prefers-reduced-motion` respeitado (o ponto do indicador não pulsa sob movimento reduzido), enquadramento 9:16 sem rolagem horizontal em 360 px; registrar o resultado da auditoria aqui
+- [x] 1.1 Criar `apps/web/lib/fullscreen.ts` com `enterFullscreen()` e `exitFullscreen()` — chamadas guardadas à Fullscreen API (`typeof ... === "function"`), que silenciam a falha e devolvem `Promise<void>`; e testes em `apps/web/lib/fullscreen.test.ts` com `document` falso (API presente, API ausente, falha na chamada)
+- [x] 1.2 Atualizar `apps/web/components/FullscreenToggle.tsx` para usar o helper de `lib/fullscreen.ts`, sem mudar o comportamento (sincronização por `fullscreenchange`, `aria-pressed`, rótulo visível); atualizar `apps/web/components/FullscreenToggle.test.tsx` se necessário
+- [x] 1.3 Criar `apps/web/components/RecordingToggle.tsx`: botão com `aria-pressed` e rótulo visível ("Gravar Reels" / "Parar gravação"), que chama `onToggle`; e testes em `apps/web/components/RecordingToggle.test.tsx` (rótulo e `aria-pressed` por estado, chamada de `onToggle`)
+- [x] 1.4 Criar `apps/web/lib/demo-script.ts` com a lista fixa `DEMO_SUGGESTIONS: string[]` (5 falas em português brasileiro — apresentação, capacidades, o que é um modelo RVC, piada curta, curiosidade sobre o espaço) e testes em `apps/web/lib/demo-script.test.ts` (5 falas, não vazias)
+- [x] 1.5 Criar `apps/web/components/DemoScript.tsx`: painel com rótulo de seção e um botão por sugestão, que chama `onSelect(text)` ao clicar; botões desativados quando `disabled` é verdadeiro; e testes em `apps/web/components/DemoScript.test.tsx` (clique chama `onSelect` com o texto, botões desativados quando ocupado)
+- [x] 1.6 Atualizar `apps/web/components/ChatConversation.tsx`: receber a prop `recording: boolean` e renderizar o painel de demonstração só em modo de gravação, ligando `onSelect` ao `sendMessage` existente; atualizar `apps/web/components/ChatConversation.test.tsx` (painel ausente fora do modo de gravação, presente em modo de gravação, sugestão envia a mensagem)
+- [x] 1.7 Atualizar `apps/web/app/page.tsx`: estado `recording` na página, com o botão de gravação no cabeçalho (ao lado do botão de tela cheia) e o indicador "Gravando" (ponto vermelho `aria-hidden` + texto, nunca só a cor); em modo de gravação, a faixa de status do provedor, o rodapé com a URL do backend e o botão de tela cheia NÃO são renderizados, o título continua visível, o console ganha `max-w-[calc(100dvh*9/16)]` centralizado e ativar a gravação chama `enterFullscreen()` (desativar chama `exitFullscreen()`); sair da tela cheia pelo Esc NÃO desativa o modo de gravação; atualizar `apps/web/app/page.test.tsx`
+- [x] 1.8 Auditoria de acessibilidade e responsividade do modo de gravação com as skills `ui-ux-pro-max`, `web-design-guidelines` e `frontend-design`: contraste ≥ 4,5:1, alvos de toque ≥ 44×44 px, foco visível, rótulos em todos os controles novos, `prefers-reduced-motion` respeitado (o ponto do indicador não pulsa sob movimento reduzido), enquadramento 9:16 sem rolagem horizontal em 360 px; registrar o resultado da auditoria aqui
+
+  Auditoria realizada em 2026-12-09 (código, sem navegador real — a verificação visual e no celular é a tarefa 2.1):
+  - Contraste: botão de gravação `red-100` sobre `#05080f` (> 10:1), indicador "Gravando" `red-300` sobre `#05080f` (~7:1), título do painel `slate-400` (~7:1), botões de sugestão `cyan-100` sobre painel escuro — todos acima de 4,5:1. O indicador não depende só da cor: o ponto vermelho é acompanhado do texto "Gravando" e do botão "Parar gravação".
+  - Toque: botão de gravação e botões de sugestão com altura mínima de 44 px (`min-h-11`); `cursor-pointer` e `touch-manipulation` em todos os botões novos; espaçamento de 8 px entre os controles.
+  - Foco: `focus-visible:outline-2` com anel em todos os controles novos; sem `outline-none`.
+  - Rótulos: botão de gravação com rótulo visível e `aria-pressed`, painel de demonstração com `aria-label` de seção, botões de sugestão com o texto da fala, indicador "Gravando" com `role="status"`.
+  - Movimento: o ponto do indicador é estático (sem animação), então não há o que desativar sob `prefers-reduced-motion`; a esfera mantém o comportamento já auditado na `jarvis-interface`.
+  - Layout: achado e corrigido — em modo de gravação numa tela de 360 px, o cabeçalho (título + indicador + botão "Parar gravação") ficaria apertado demais e poderia estourar a largura; o cabeçalho ganhou `flex-wrap`, que não muda o desktop (tudo cabe numa linha) e quebra os controles para a linha de baixo em telas estreitas. O painel de demonstração usa `flex-wrap` nos botões; o enquadramento 9:16 é `max-w-[calc(100dvh_*_9_/_16)]`, que em telas estreitas é maior que a largura disponível, então o console ocupa a largura toda sem rolagem horizontal. Classe confirmada no CSS gerado pelo build (`max-width: 56.25dvh`).
+  - Não verificável nesta VM (fica para 2.1): aparência real em 360 px, comportamento com leitor de tela e o modo de gravação no celular em vertical.
 
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
@@ -19,8 +28,15 @@
 
 ## 3. Documentação e verificação final
 
-- [ ] 3.1 Atualizar o `README.md` com o modo de gravação, o enquadramento 9:16 e o fluxo de demonstração; atualizar o `ARCHITECTURE.md` se a estrutura do frontend mudar de forma relevante
-- [ ] 3.2 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+- [x] 3.1 Atualizar o `README.md` com o modo de gravação, o enquadramento 9:16 e o fluxo de demonstração; atualizar o `ARCHITECTURE.md` se a estrutura do frontend mudar de forma relevante
+- [x] 3.2 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+
+## Verificação local (2026-12-09)
+
+- Backend (Pytest): **92 passed** (sem mudanças no backend).
+- Frontend (Vitest): **80 passed** em 13 arquivos (62 da baseline + 18 novos: helper de tela cheia 4, roteiro de demonstração 2, botão de gravação 3, painel de demonstração 3, conversa 3, página 3).
+- `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
+- Ajustes durante a implementação: o teste de envio de sugestão precisou olhar só o histórico (o texto da fala aparece também no botão de sugestão); o `format:check` exigiu ajuste de formatação em 2 arquivos de teste; a auditoria de acessibilidade (tarefa 1.8) adicionou `flex-wrap` ao cabeçalho para telas de 360 px em modo de gravação; a classe de enquadramento 9:16 foi confirmada no CSS gerado pelo build (`max-width: 56.25dvh`).
 
 ## Workflow follow-up
 
