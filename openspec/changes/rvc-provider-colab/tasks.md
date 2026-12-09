@@ -41,6 +41,10 @@
 
   Bug encontrado por Wesley na verificação 3.4 em 2026-12-09: a célula de instalação executa `%cd /content/Applio`, e o `%cd` persiste no kernel — o `files.upload()` da célula do modelo salvou os arquivos em `/content/Applio/`, mas a configuração e a auto-detecção procuravam em `/content`. O upload aparecia como 100% concluído ("Recebido: teste.pth (55227869 bytes)", "Recebido: teste.index (23851659 bytes)"), mas a célula falhava com `AssertionError: Modelo não encontrado: /content/teste.pth`. Wesley contornou na sessão movendo os arquivos para `/content`. Simulação local (sem Colab): o código antigo reproduz o `AssertionError`; com a correção, os arquivos são encontrados no upload em `/content`, na auto-detecção com outros nomes em `/content` e nos arquivos já existentes em `/content/Applio`.
 
+- [x] 4.5 Corrigir a URL pública do túnel na célula do ngrok (`celula-09`): trocar `PUBLIC_URL = str(tunel)` por `PUBLIC_URL = tunel.public_url` e validar que a URL começa com `http://` ou `https://`, falhando com mensagem clara em vez de deixar o erro estourar só na célula de teste, e verificar simulando a lógica localmente com um túnel falso
+
+  Bug encontrado por Wesley na verificação 3.4 em 2026-12-09: a célula do ngrok fazia `PUBLIC_URL = str(tunel)`, mas o `str()` de um `NgrokTunnel` devolve a representação do objeto (`NgrokTunnel: "https://....ngrok-free.dev" -> "http://localhost:8000"`), não só a URL — a célula de teste falhava com `URLError: <urlopen error unknown url type: ngroktunnel>`, porque o `urllib` interpretava `ngroktunnel:` como o esquema da URL. O `.env` do backend de Wesley já estava correto (ele extraiu a URL limpa de outro lugar), então o problema era só no notebook. Simulação local (sem Colab): com um túnel falso cujo `__str__` reproduz o formato do pyngrok, o código antigo guarda a representação e a validação a rejeita; com a correção, `PUBLIC_URL` é a URL limpa e a validação a aceita.
+
 ## Workflow follow-up
 
 - Arquivar a change após a revisão e a aprovação, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/`.
