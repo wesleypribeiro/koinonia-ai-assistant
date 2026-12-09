@@ -70,4 +70,17 @@ describe("AudioOrb", () => {
     const core = screen.getByTestId("audio-orb-core");
     expect(core.style.transform).toMatch(/^scale\(1(\.0+)?\)$/);
   });
+
+  it("ocupa o mesmo slot do avatar (container maior no desktop)", () => {
+    render(<AudioOrb state="idle" getLevel={() => 0} />);
+    const container = screen.getByRole("img", {
+      name: "Esfera da assistente — em espera",
+    });
+    // O fallback é a esfera no mesmo lugar do avatar: o container tem
+    // que ter o mesmo tamanho, senão o layout encolhe quando o modelo
+    // falha. Ver o teste equivalente em `LiliAvatar.test.tsx`.
+    expect(container).toHaveClass("h-60", "w-60");
+    expect(container).toHaveClass("sm:h-[min(30rem,44dvh)]");
+    expect(container).toHaveClass("sm:w-[min(30rem,44dvh)]");
+  });
 });

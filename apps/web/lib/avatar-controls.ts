@@ -43,9 +43,14 @@ const WAIST_FRACTION = 0.5;
 /**
  * Folga ao redor do enquadramento (a cabeça e o quadril não encostam
  * na borda do quadro): a meia-altura visível é a da janela
- * cintura–cabeça vezes esta margem.
+ * cintura–cabeça vezes esta margem. O valor mínimo é 1,07: a
+ * respiração do idle desloca o modelo ±0,03 na vertical, e 0,03 /
+ * 0,425 (meia-janela) ≈ 0,07 — com 1,10 sobra ~0,01 de folga no topo
+ * mesmo no pico da respiração, e a janela continua cintura–cabeça
+ * (não vira close de rosto). Com 1,10, a cintura–cabeça (0,85)
+ * preenche ~91% da altura do quadro.
  */
-const FRAME_MARGIN = 1.15;
+const FRAME_MARGIN = 1.1;
 
 export type WaistUpFraming = {
   /** Posição da câmera, na frente do modelo e na altura da mira. */

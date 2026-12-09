@@ -239,21 +239,21 @@ export default function LiliAvatar({
       role="img"
       aria-label={STATE_LABEL[state]}
       data-state={state}
-      className="relative flex h-60 w-60 items-center justify-center sm:h-80 sm:w-80"
+      className="relative flex h-60 w-60 items-center justify-center sm:h-[min(30rem,44dvh)] sm:w-[min(30rem,44dvh)]"
     >
       {model !== null && (
         <div aria-hidden="true" className="h-full w-full">
           {/*
             Posição padrão da câmera para o modelo padrão (altura 1,7,
             base em y = 0): mira (0,85 + 1,7) / 2 = 1,275 e distância
-            0,489 / tan(17,5°) ≈ 1,55 — os mesmos valores que
+            0,4675 / tan(17,5°) ≈ 1,48 — os mesmos valores que
             `computeWaistUpFraming` calcula da bounding box real assim
             que o modelo carrega (o efeito em `AvatarScene` recalcula).
           */}
           <Canvas
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: true }}
-            camera={{ position: [0, 1.275, 1.55], fov: AVATAR_CAMERA_FOV }}
+            camera={{ position: [0, 1.275, 1.48], fov: AVATAR_CAMERA_FOV }}
           >
             <AvatarScene
               gltf={model}

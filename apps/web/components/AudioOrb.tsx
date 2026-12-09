@@ -84,7 +84,7 @@ export default function AudioOrb({
       role="img"
       aria-label={STATE_LABEL[state]}
       data-state={state}
-      className="relative flex h-60 w-60 items-center justify-center sm:h-80 sm:w-80"
+      className="relative flex h-60 w-60 items-center justify-center sm:h-[min(30rem,44dvh)] sm:w-[min(30rem,44dvh)]"
     >
       <div
         aria-hidden="true"

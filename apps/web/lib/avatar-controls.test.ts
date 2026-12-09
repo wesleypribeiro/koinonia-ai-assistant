@@ -307,7 +307,7 @@ describe("computeWaistUpFraming", () => {
     }
     expect(framing.position.x).toBeCloseTo(0, 10);
     expect(framing.position.y).toBeCloseTo(1.275, 10);
-    expect(framing.position.z).toBeCloseTo(1.55, 2);
+    expect(framing.position.z).toBeCloseTo(1.48, 2);
     expect(framing.target.x).toBeCloseTo(0, 10);
     expect(framing.target.y).toBeCloseTo(1.275, 10);
     expect(framing.target.z).toBeCloseTo(0, 10);
@@ -342,6 +342,22 @@ describe("computeWaistUpFraming", () => {
     // enquadramento.
     expect(halfWidth).toBeLessThan(0.85);
     expect(halfWidth).toBeGreaterThan(0.22);
+  });
+
+  it("a janela cobre o topo da cabeça no pico da respiração", () => {
+    const framing = computeWaistUpFraming(standardBox(), 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    // A respiração do idle desloca o modelo ±0,03 na vertical: no pico,
+    // o topo da cabeça chega a 1,73 e a cintura desce a 0,82 — a janela
+    // precisa cobrir os dois extremos sem cortar a cabeça.
+    const halfHeight =
+      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
+      (framing.position.z - framing.target.z);
+    expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.73);
+    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(0.82);
   });
 
   it("acompanha o centro do modelo quando ele não está na origem", () => {

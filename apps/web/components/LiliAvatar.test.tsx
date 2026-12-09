@@ -98,7 +98,7 @@ describe("LiliAvatar", () => {
     expect(positionArgs).toBeDefined();
     expect(positionArgs?.[0]).toBeCloseTo(0, 5);
     expect(positionArgs?.[1]).toBeCloseTo(1.275, 3);
-    expect(positionArgs?.[2]).toBeCloseTo(1.55, 2);
+    expect(positionArgs?.[2]).toBeCloseTo(1.48, 2);
     const lookAtArgs = mockCameraLookAt.mock.calls[0];
     expect(lookAtArgs).toBeDefined();
     // `lookAt` recebe o alvo como um único `Vector3`.
@@ -150,6 +150,22 @@ describe("LiliAvatar", () => {
     expect(rightDirection.x).toBeCloseTo(-0.24, 2);
     expect(rightDirection.y).toBeCloseTo(-0.97, 2);
     expect(rightDirection.z).toBeCloseTo(0, 2);
+  });
+
+  it("usa um container maior no desktop sem estourar o celular", async () => {
+    mockedLoad.mockResolvedValue(fakeGltf as never);
+    render(<LiliAvatar state="idle" getLevel={() => 0} />);
+    const container = await screen.findByRole("img", {
+      name: "Avatar da Lili — em espera",
+    });
+    // No desktop o container é min(480 px, 44dvh): em 1080p dá ~475 px
+    // (o avatar preenche ~91% dele) e o teto em dvh garante que ele
+    // caiba no console 9:16 do modo Reels sem rolagem horizontal. No
+    // celular continua 240 px (h-60 w-60), que cabe numa viewport de
+    // 360 px com a margem lateral do console.
+    expect(container).toHaveClass("h-60", "w-60");
+    expect(container).toHaveClass("sm:h-[min(30rem,44dvh)]");
+    expect(container).toHaveClass("sm:w-[min(30rem,44dvh)]");
   });
 
   it("renderiza o container com prefers-reduced-motion", async () => {
