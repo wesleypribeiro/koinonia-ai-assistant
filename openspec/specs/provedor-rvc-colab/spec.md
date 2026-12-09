@@ -1,6 +1,10 @@
-# Spec Delta
+# Provedor Rvc Colab
 
-## ADDED Requirements
+## Purpose
+
+Definir o provedor Colab de conversão de voz RVC, que transforma o áudio da síntese com o modelo em execução no notebook do Colab, por HTTP, como provedor principal, com o local como fallback automático, mantendo o caráter experimental e o fluxo manual de sessão — sem automação da sessão do Colab, túnel automático ou mecanismo para contornar restrições do serviço.
+
+## Requirements
 
 ### Requirement: Conversão de áudio com o modelo RVC no Colab por HTTP
 

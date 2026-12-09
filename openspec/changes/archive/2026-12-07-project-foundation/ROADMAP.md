@@ -14,11 +14,13 @@ Depende de: `project-foundation`.
 
 Depende de: `project-foundation`, `voice-conversation-core`.
 
-## 3. `rvc-provider-colab` — REINSTAURADO em 2026-12-09
+## 3. `rvc-provider-colab` — CONCLUÍDO em 2026-12-09
 
 Removido do desenvolvimento por decisão de Wesley em 2026-12-08: o provedor local já foi verificado funcionando no Fedora, e o Colab era experimental, sem caminho de integração confirmado como compatível com os termos de utilização da plataforma.
 
 Reinstaurado por decisão de Wesley em 2026-12-09, como provedor **principal**, com o local como fallback automático: os números medidos mostram o Colab (T4) umas 16 vezes mais rápido que o CPU local na média aquecida (0,34 s contra 5,40 s, mesmo modelo, áudio de ~5 s), e os textos longos levam ~50 s no total com o provedor local. O provedor Colab permanece **experimental** até que seja validada uma forma de integração compatível com os termos de utilização da plataforma; não utilizar mecanismos para contornar restrições do serviço. Ver change `rvc-provider-colab` (proposta aprovada para implementação direta em 2026-12-09, sem dispensa da verificação real no Colab).
+
+**Concluído e arquivado em 2026-12-09** (`openspec/changes/archive/2026-12-09-rvc-provider-colab/`, nova spec `provedor-rvc-colab` promovida): verificação 3.4 com o Colab real (GPU T4, túnel ngrok manual) — endpoint HTTP 200 com WAV (78444 bytes, 39200 frames, 40000 Hz, 1 canal; conversão em 3,31 s para o segmento de ~1 s); `GET /health` com `rvc.provider: rvc-colab`, `rvc.model: Eric_Cartman_PTBR`, `fallback_reason: null`; benchmark com os 6 textos fixos cerca de 2x mais rápido no total que o local (longos de ~55 s para ~25-29 s). O fluxo manual (notebook iniciado por Wesley, URL copiada para o `.env` a cada sessão, local como fallback) foi registrado sem contornar restrições do serviço.
 
 ## 4. `voice-provider-selection`
 
@@ -42,7 +44,7 @@ Referência histórica, não meta — os números do Colab permanecem apenas com
 - Local: primeira 18,34 s; média aquecida 5,40 s (CPU, 4 threads, áudio de ~5 s).
 - Colab: primeira 8,01 s; média aquecida 0,34 s (NVIDIA T4, áudio de ~5 s).
 
-Atualização em 2026-12-09: o provedor Colab foi reinstaurado como principal (item 3); a validação dos números do Colab com os 6 textos fixos passa a ser feita na change `rvc-provider-colab`, com as condições da sessão registradas junto com os números.
+Atualização em 2026-12-09: o provedor Colab foi reinstaurado como principal (item 3); a validação dos números do Colab com os 6 textos fixos passa a ser feita na change `rvc-provider-colab`, com as condições da sessão registradas junto com os números. **Feito em 2026-12-09:** a verificação 3.4 da `rvc-provider-colab` mediu os 6 textos com o provedor Colab ativo (GPU T4, túnel ngrok manual) e registrou os números e as condições no `tasks.md` da change arquivada e no README (seção Benchmarks).
 
 Depende de: `rvc-provider-local`.
 

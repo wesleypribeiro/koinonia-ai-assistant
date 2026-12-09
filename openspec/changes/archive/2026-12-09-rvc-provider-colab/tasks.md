@@ -25,9 +25,34 @@
 - [x] 3.1 Atualizar o `README.md` com o provedor Colab (variáveis, fluxo manual da sessão, endpoint, fallback, rótulo experimental) e o `ARCHITECTURE.md` com os novos módulos e o fluxo de fallback, e verificar seguindo apenas os passos documentados
 - [x] 3.2 Executar a sequência completa de verificação (tipos, lint, testes de frontend e backend) e verificar que todos os comandos terminam com sucesso
 - [x] 3.3 Registrar as versões e os padrões usados (sem dependência nova; cliente HTTP só de biblioteca padrão) e verificar que os lockfiles e o `.env.example` estão atualizados
-- [ ] 3.4 Verificar de ponta a ponta com o Colab real do Wesley e medir com o ferramental de benchmark (`apps/api/scripts/benchmark_synthesize.py`, 6 textos fixos), registrando os números medidos sem inventar valores, com as condições do Colab (GPU efetiva, sessão, origem da URL, `RVC_SEGMENT_SECONDS` vigente)
+- [x] 3.4 Verificar de ponta a ponta com o Colab real do Wesley e medir com o ferramental de benchmark (`apps/api/scripts/benchmark_synthesize.py`, 6 textos fixos), registrando os números medidos sem inventar valores, com as condições do Colab (GPU efetiva, sessão, origem da URL, `RVC_SEGMENT_SECONDS` vigente)
 
-  Pendente — verificação pelo Wesley, com uma sessão do Colab viva e o notebook de inferência no ar (`koinonia-rvc-colab.ipynb`). Sem ela, a change NÃO é arquivada.
+## Verificação 3.4 (2026-12-09, Colab + Fedora)
+
+Concluída por Wesley com o endpoint no Colab no ar e o backend no Fedora apontando para ele.
+
+**Teste do endpoint no Colab:** após baixar o `rmvpe.pt` (181184272 bytes), a célula de teste do notebook retornou HTTP 200, `audio/wav`, 78444 bytes recebidos (32044 enviados), áudio convertido com 39200 frames, 40000 Hz, 1 canal. Log do servidor: `Conversion completed ... in 3.31 seconds` para o segmento de ~1 s.
+
+**Saúde do backend no Fedora:** `GET /health` retornou `{"status":"ok","service":"koinonia-ai-assistant","environment":"development","rvc":{"available":true,"reason":null,"provider":"rvc-colab","model":"Eric_Cartman_PTBR","fallback_reason":null}}`.
+
+**Benchmark com os 6 textos fixos:** modelo `Eric_Cartman_PTBR`, provedor `rvc-colab`, segmentos de até 10 s (`RVC_SEGMENT_SECONDS=10`); tempos totais incluindo Edge TTS; arquivo `benchmark-results-20261209-142629.json` (gravado no Fedora). Todos `converted`.
+
+| id | fria | total (s) | RVC (s) | segmentos | status |
+| --- | --- | --- | --- | --- | --- |
+| curto-saudacao | sim | 5,98 | 4,73 | 1 | converted |
+| curto-pergunta | não | 5,01 | 3,96 | 1 | converted |
+| medio-agenda | não | 11,62 | 10,08 | 2 | converted |
+| medio-numeros | não | 16,71 | 15,17 | 3 | converted |
+| longo-narracao | não | 28,93 | 27,24 | 5 | converted |
+| longo-explicacao | não | 24,55 | 22,71 | 4 | converted |
+
+**Condições da sessão registradas junto com os números:** GPU efetiva T4; origem da URL do endpoint: túnel ngrok manual; a URL mudou após o restart do ambiente de execução (~11:09 -03) e o `.env` do backend foi atualizado com a nova URL antes da medição; medição às 11:26 -03; modelo de exemplo `Eric_Cartman_PTBR` (a voz final será a da esposa, a treinar).
+
+**Comparação com o benchmark local no Fedora (2026-12-09, `benchmark-validation`, já arquivada):** mesmos 6 textos, provedor `rvc-local` — curto-saudacao fria total 10,27 s (RVC 8,75 s); curto-pergunta 6,98 s (5,79 s); medio-agenda 23,63 s (20,31 s); medio-numeros 32,82 s (26,05 s); longo-narracao 53,22 s (45,40 s); longo-explicacao 56,48 s (47,79 s). O Colab foi cerca de 2x mais rápido no total (textos longos de ~55 s para ~25-29 s). Essa comparação é uma observação destas duas medições, não uma garantia — as condições diferem (GPU T4 com túnel ngrok contra CPU local).
+
+**Bugs encontrados durante a verificação e já corrigidos no notebook** (detalhes nas tarefas 4.4 a 4.8): upload do modelo no diretório errado (`f4fe48b`), URL do ngrok via `str(tunel)` (`8898b12`), célula de teste sem o corpo do erro (`44ce58c`), torchvision desalinhado ao torch instalado (`8e3827a`), `rmvpe.pt` ausente (`2149c38`).
+
+Wesley testou também na interface do assistente (`localhost:3000`) com o provedor Colab ativo e confirmou: "Testado. Tudo certo".
 
 ## 4. Notebook do Colab (endpoint de inferência)
 

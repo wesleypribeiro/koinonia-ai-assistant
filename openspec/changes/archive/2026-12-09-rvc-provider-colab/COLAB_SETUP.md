@@ -2,18 +2,18 @@
 
 > Documento da change `rvc-provider-colab`. O notebook do endpoint vive
 > neste repositório, em
-> `openspec/changes/rvc-provider-colab/koinonia-rvc-colab.ipynb`,
+> `openspec/changes/archive/2026-12-09-rvc-provider-colab/koinonia-rvc-colab.ipynb`,
 > e é aberto no Colab a cada sessão. Nada aqui é automatizado pelo
 > backend: todos os passos abaixo são manuais.
 
 ## O notebook
 
-- **Arquivo:** `openspec/changes/rvc-provider-colab/koinonia-rvc-colab.ipynb`
+- **Arquivo:** `openspec/changes/archive/2026-12-09-rvc-provider-colab/koinonia-rvc-colab.ipynb`
 - **Como abrir no Colab (escolha uma):**
   - Abrir o Colab e usar `Arquivo → Fazer upload do notebook`, com o
     arquivo `.ipynb` baixado do repositório; ou
   - Abrir direto pelo GitHub:
-    `https://colab.research.google.com/github/wesleypribeiro/koinonia-ai-assistant/blob/main/openspec/changes/rvc-provider-colab/koinonia-rvc-colab.ipynb`
+    `https://colab.research.google.com/github/wesleypribeiro/koinonia-ai-assistant/blob/main/openspec/changes/archive/2026-12-09-rvc-provider-colab/koinonia-rvc-colab.ipynb`
 - **Ambiente:** `Ambiente de execução → Alterar o tipo de ambiente →
   Acelerador de hardware → GPU` (a conversão RVC é o que justifica o
   Colab; sem GPU, o provedor local no Fedora é mais rápido).

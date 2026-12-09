@@ -154,7 +154,7 @@ Implementado na change `rvc-provider-local` (investigação em `openspec/changes
 
 ## Provedor RVC no Colab
 
-Implementado na change `rvc-provider-colab` (contrato do endpoint e fluxo manual em `openspec/changes/rvc-provider-colab/COLAB_SETUP.md`):
+Implementado na change `rvc-provider-colab` (contrato do endpoint e fluxo manual em `openspec/changes/archive/2026-12-09-rvc-provider-colab/COLAB_SETUP.md`), verificada com o Colab real em 2026-12-09 (tarefa 3.4) e arquivada:
 
 - `services/voice_provider.py` — `ColabRVCProvider` atrás da mesma interface `VoiceProvider`: converte por HTTP contra o endpoint do notebook no Colab (um POST por segmento, WAV no corpo, parâmetros RVC por query, só biblioteca padrão com `urllib`); segmenta com `audio_segments` no mesmo limite `RVC_SEGMENT_SECONDS`; após uma falha, marca-se indisponível até o reinício do backend. `build_colab_rvc_provider(settings)` nunca levanta: sem `RVC_COLAB_ENDPOINT_URL`, devolve um provedor indisponível com motivo explícito.
 - Seleção do principal por ambiente: `RVC_PROVIDER` (`rvc-local` padrão | `rvc-colab`); valor inválido derruba o backend na inicialização. O lifespan constrói os dois provedores e registra principal e fallback (`set_default_provider` / `set_fallback_provider`).
