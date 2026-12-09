@@ -37,6 +37,10 @@
 
   Testado localmente: 15 verificações do servidor do notebook com o conversor falso + 1 conversão de ponta a ponta com o `ColabRVCProvider` real contra o servidor do notebook. Só o Colab real pode verificar: instalação do Applio no Colab, GPU, `VoiceConverter` real, túnel ngrok e latência — pendente na tarefa 3.4.
 
+- [x] 4.4 Corrigir o diretório do upload do modelo na célula do modelo (`celula-05`): voltar o diretório de trabalho para `/content` com `os.chdir("/content")` antes de `files.upload()`, e estender a auto-detecção para procurar também no diretório de trabalho atual e em `/content/Applio`, e verificar simulando a lógica localmente nos dois cenários (upload em `/content` e arquivos já existentes em `/content/Applio`)
+
+  Bug encontrado por Wesley na verificação 3.4 em 2026-12-09: a célula de instalação executa `%cd /content/Applio`, e o `%cd` persiste no kernel — o `files.upload()` da célula do modelo salvou os arquivos em `/content/Applio/`, mas a configuração e a auto-detecção procuravam em `/content`. O upload aparecia como 100% concluído ("Recebido: teste.pth (55227869 bytes)", "Recebido: teste.index (23851659 bytes)"), mas a célula falhava com `AssertionError: Modelo não encontrado: /content/teste.pth`. Wesley contornou na sessão movendo os arquivos para `/content`. Simulação local (sem Colab): o código antigo reproduz o `AssertionError`; com a correção, os arquivos são encontrados no upload em `/content`, na auto-detecção com outros nomes em `/content` e nos arquivos já existentes em `/content/Applio`.
+
 ## Workflow follow-up
 
 - Arquivar a change após a revisão e a aprovação, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/`.
