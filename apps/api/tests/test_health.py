@@ -22,20 +22,18 @@ def test_health_returns_200_with_status_ok() -> None:
             "reason": "Provedor RVC local não configurado.",
             "provider": None,
             "model": None,
+            "fallback_reason": None,
         },
     }
 
 
 def test_health_reports_loaded_model_when_provider_available() -> None:
     """O /health expõe o nome do modelo carregado (tela de status)."""
-    engine = SimpleNamespace(
-        model_name="Eric_Cartman_PTBR", is_loaded=True
-    )
     provider = SimpleNamespace(
         name="rvc-local",
         is_available=True,
         unavailable_reason=None,
-        engine=engine,
+        model_name="Eric_Cartman_PTBR",
     )
     set_default_provider(provider)
     try:
@@ -50,12 +48,11 @@ def test_health_reports_loaded_model_when_provider_available() -> None:
 
 
 def test_health_reports_no_model_when_provider_unavailable() -> None:
-    engine = SimpleNamespace(model_name="Modelo", is_loaded=False)
     provider = SimpleNamespace(
         name="rvc-local",
         is_available=False,
         unavailable_reason="Modelo não carregado.",
-        engine=engine,
+        model_name=None,
     )
     set_default_provider(provider)
     try:

@@ -118,6 +118,47 @@ class Settings:
                 "Configuração RVC inválida: RVC_SEGMENT_SECONDS deve "
                 "estar entre 1 e 60."
             )
+        # Provedor principal de conversão RVC (change rvc-provider-colab):
+        # "rvc-local" (padrão, preserva o comportamento atual) ou
+        # "rvc-colab". O outro provedor vira o fallback automático.
+        self.rvc_provider = os.environ.get("RVC_PROVIDER", "rvc-local")
+        if self.rvc_provider not in ("rvc-local", "rvc-colab"):
+            raise RuntimeError(
+                "RVC_PROVIDER inválido: "
+                f"{self.rvc_provider!r}. Valores válidos: "
+                "rvc-local, rvc-colab"
+            )
+        # Endpoint de inferência no Colab (change rvc-provider-colab):
+        # URL completa do endpoint de conversão, informada manualmente
+        # a cada sessão do Colab. Sem ela, o provedor Colab fica
+        # indisponível com erro explícito e o backend sobe com o local.
+        self.rvc_colab_endpoint_url = (
+            os.environ.get("RVC_COLAB_ENDPOINT_URL") or None
+        )
+        # Token Bearer opcional do endpoint (nunca versionado).
+        self.rvc_colab_token = os.environ.get("RVC_COLAB_TOKEN") or None
+        # Nome do modelo em execução no Colab, só para exibição no
+        # /health e na faixa de status (ex.: Eric_Cartman_PTBR).
+        self.rvc_colab_model_name = (
+            os.environ.get("RVC_COLAB_MODEL_NAME") or None
+        )
+        # Timeout de cada chamada HTTP ao endpoint do Colab, em
+        # segundos (padrão 60, válido de 5 a 300).
+        try:
+            self.rvc_colab_timeout_seconds = int(
+                os.environ.get("RVC_COLAB_TIMEOUT_SECONDS", "60")
+            )
+        except ValueError as exc:
+            raise RuntimeError(
+                "Configuração RVC inválida: "
+                "RVC_COLAB_TIMEOUT_SECONDS deve ser um número "
+                f"inteiro: {exc}"
+            ) from exc
+        if not 5 <= self.rvc_colab_timeout_seconds <= 300:
+            raise RuntimeError(
+                "Configuração RVC inválida: "
+                "RVC_COLAB_TIMEOUT_SECONDS deve estar entre 5 e 300."
+            )
 
 
 def get_settings() -> Settings:

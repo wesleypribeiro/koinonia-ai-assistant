@@ -58,6 +58,45 @@ describe("ProviderStatus", () => {
     expect(screen.getByText("nenhum modelo carregado")).toBeInTheDocument();
   });
 
+  it("exibe o motivo do fallback quando o local assumiu", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        ...HEALTH_AVAILABLE,
+        rvc: {
+          available: true,
+          reason: null,
+          provider: "rvc-local",
+          model: "Eric_Cartman_PTBR",
+          fallback_reason:
+            "Provedor rvc-colab indisponível: Endpoint do Colab não configurado.",
+        },
+      }),
+    );
+    render(<ProviderStatus />);
+    expect(await screen.findByText("rvc-local")).toBeInTheDocument();
+    expect(
+      screen.getByText("Provedor rvc-colab indisponível:", { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it("não exibe motivo de fallback quando o principal está ativo", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        ...HEALTH_AVAILABLE,
+        rvc: {
+          available: true,
+          reason: null,
+          provider: "rvc-colab",
+          model: "Eric_Cartman_PTBR",
+          fallback_reason: null,
+        },
+      }),
+    );
+    render(<ProviderStatus />);
+    expect(await screen.findByText("rvc-colab")).toBeInTheDocument();
+    expect(screen.queryByText("Fallback:")).not.toBeInTheDocument();
+  });
+
   it("exibe erro quando o backend não responde", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("falha de rede"));
     render(<ProviderStatus />);

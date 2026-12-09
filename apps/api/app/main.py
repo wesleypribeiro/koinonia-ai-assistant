@@ -4,11 +4,12 @@ Importar este módulo valida a configuração (``app.config``): se uma
 variável de ambiente obrigatória estiver ausente, a importação falha
 com ``RuntimeError`` identificando a variável, e o serviço não inicia.
 
-No lifespan, o provedor RVC local é criado a partir da configuração e
-o modelo é pré-carregado em memória. A criação nunca derruba o
-backend: sem modelo configurado, ou com arquivos ausentes, o provedor
-fica indisponível com erro explícito e a síntese original continua
-audível.
+No lifespan, os dois provedores RVC são criados a partir da
+configuração: o principal é o de ``RVC_PROVIDER`` (padrão
+``rvc-local``) e o outro é o fallback automático quando o principal
+falha. A criação nunca derruba o backend: sem modelo configurado, ou
+sem a URL do Colab, o provedor fica indisponível com erro explícito e
+a síntese original continua audível.
 """
 
 from contextlib import asynccontextmanager
@@ -20,20 +21,30 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings  # noqa: F401 — a importação valida o ambiente
 from app.routers import chat, health, synthesize, transcribe
 from app.services.voice_provider import (
+    build_colab_rvc_provider,
     build_local_rvc_provider,
     set_default_provider,
+    set_fallback_provider,
 )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Pré-carrega o modelo RVC e libera o motor no desligamento."""
-    provider = build_local_rvc_provider(settings)
+    """Pré-carrega o modelo RVC e libera os provedores no desligamento."""
+    local_provider = build_local_rvc_provider(settings)
+    colab_provider = build_colab_rvc_provider(settings)
+    if settings.rvc_provider == "rvc-colab":
+        provider, fallback = colab_provider, local_provider
+    else:
+        provider, fallback = local_provider, colab_provider
     set_default_provider(provider)
+    set_fallback_provider(fallback)
     app.state.rvc_provider = provider
     yield
     provider.unload()
+    fallback.unload()
     set_default_provider(None)
+    set_fallback_provider(None)
 
 
 app = FastAPI(

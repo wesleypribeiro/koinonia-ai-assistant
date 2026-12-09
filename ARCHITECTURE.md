@@ -91,7 +91,7 @@ koinonia-ai-assistant/
 │       │       ├── audio_format.py  # Decodificação MP3 → WAV (ffmpeg) + validação WAV
 │       │       ├── rvc_params.py    # Parâmetros de conversão RVC + validação
 │       │       ├── rvc_engine.py    # Motor persistente + adaptador Applio
-│       │       ├── voice_provider.py# Interface de provedor + LocalRVCProvider
+│       │       ├── voice_provider.py# Interface de provedor + LocalRVCProvider + ColabRVCProvider
 │       │       └── errors.py        # ProviderError (traduzido em HTTP 503)
 │       ├── pyproject.toml    # Dependências com versões fixadas + config do Pytest
 │       ├── requirements.txt  # Lockfile do backend (pip freeze)
@@ -125,7 +125,7 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 
 - O frontend fala com o backend por HTTP. A base URL vem de `NEXT_PUBLIC_API_URL` (validada com Zod em `apps/web/lib/config.ts`, padrão `http://localhost:8000`).
 - Os formatos de requisição/resposta serão definidos por change, com Zod no frontend e esquemas Pydantic no backend — nunca por inferência a partir de exemplos.
-- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>", "rvc": {"available": false, "reason": "..."}}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR, ou WAV com a voz RVC quando o provedor local está ativo; cabeçalho `X-Koinonia-RVC: converted | unavailable | disabled`).
+- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>", "rvc": {"available": false, "reason": "...", "provider": null, "model": null, "fallback_reason": null}}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR, ou WAV com a voz RVC quando um provedor está ativo; cabeçalho `X-Koinonia-RVC: converted | unavailable | disabled`).
 - O backend é sem estado: o histórico da conversa vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a camada RVC converte o áudio com a voz personalizada quando o `LocalRVCProvider` está disponível; sem modelo, o áudio original é devolvido sem alteração.
 
 ## Responsabilidades no backend
@@ -151,6 +151,17 @@ Implementado na change `rvc-provider-local` (investigação em `openspec/changes
 - `services/audio_format.py` — decodificação MP3 → WAV 16 kHz mono com o binário `ffmpeg` do sistema.
 - `services/audio_pipeline.py` — aplica o provedor ao áudio da síntese; sem provedor ou com falha, devolve o áudio original com status `disabled`/`unavailable`.
 - Sem modelo configurado, o backend sobe e `GET /health` mostra `rvc.available: false` com o motivo explícito. Modelos só por caminho (variáveis `RVC_MODEL_PATH`/`RVC_INDEX_PATH`), fora do repositório.
+
+## Provedor RVC no Colab
+
+Implementado na change `rvc-provider-colab` (contrato do endpoint e fluxo manual em `openspec/changes/rvc-provider-colab/COLAB_SETUP.md`):
+
+- `services/voice_provider.py` — `ColabRVCProvider` atrás da mesma interface `VoiceProvider`: converte por HTTP contra o endpoint do notebook no Colab (um POST por segmento, WAV no corpo, parâmetros RVC por query, só biblioteca padrão com `urllib`); segmenta com `audio_segments` no mesmo limite `RVC_SEGMENT_SECONDS`; após uma falha, marca-se indisponível até o reinício do backend. `build_colab_rvc_provider(settings)` nunca levanta: sem `RVC_COLAB_ENDPOINT_URL`, devolve um provedor indisponível com motivo explícito.
+- Seleção do principal por ambiente: `RVC_PROVIDER` (`rvc-local` padrão | `rvc-colab`); valor inválido derruba o backend na inicialização. O lifespan constrói os dois provedores e registra principal e fallback (`set_default_provider` / `set_fallback_provider`).
+- `services/audio_pipeline.py` — tenta o principal e, em falha ou indisponibilidade, o fallback uma vez na mesma requisição; sem os dois, devolve o áudio original com `unavailable` e motivo explícito.
+- `GET /health` — `rvc.provider` é o provedor ativo, `rvc.model` o modelo ativo e `rvc.fallback_reason` o motivo do fallback quando o principal caiu e o local assumiu. O protocolo `VoiceProvider` ganhou a propriedade `model_name`, e a saúde não acessa mais `provider.engine` diretamente.
+- `components/ProviderStatus.tsx` — exibe o motivo do fallback quando `fallback_reason` está presente, sem mudança de layout.
+- O provedor Colab é **experimental**: nenhuma automação de sessão do Colab, nenhum túnel automático, nenhum keep-alive — a URL do endpoint é informada manualmente a cada sessão; sem ela, o backend usa o local.
 
 ## Interface JARVIS
 

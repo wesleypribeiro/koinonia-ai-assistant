@@ -54,6 +54,41 @@ def test_invalid_segment_seconds_fails_explicitly() -> None:
     assert "RVC_SEGMENT_SECONDS" in result.stderr
 
 
+def test_invalid_rvc_provider_fails_explicitly() -> None:
+    env = {**os.environ, "APP_ENV": "test", "RVC_PROVIDER": "invalido"}
+    result = _run_import_with_env(env)
+    assert result.returncode != 0
+    assert "RVC_PROVIDER" in result.stderr
+
+
+def test_valid_rvc_provider_loads_settings() -> None:
+    env = {**os.environ, "APP_ENV": "test", "RVC_PROVIDER": "rvc-colab"}
+    result = _run_import_with_env(env)
+    assert result.returncode == 0, result.stderr
+
+
+def test_invalid_colab_timeout_fails_explicitly() -> None:
+    env = {
+        **os.environ,
+        "APP_ENV": "test",
+        "RVC_COLAB_TIMEOUT_SECONDS": "1",
+    }
+    result = _run_import_with_env(env)
+    assert result.returncode != 0
+    assert "RVC_COLAB_TIMEOUT_SECONDS" in result.stderr
+
+
+def test_non_numeric_colab_timeout_fails_explicitly() -> None:
+    env = {
+        **os.environ,
+        "APP_ENV": "test",
+        "RVC_COLAB_TIMEOUT_SECONDS": "sessenta",
+    }
+    result = _run_import_with_env(env)
+    assert result.returncode != 0
+    assert "RVC_COLAB_TIMEOUT_SECONDS" in result.stderr
+
+
 def test_non_numeric_segment_seconds_fails_explicitly() -> None:
     env = {**os.environ, "APP_ENV": "test", "RVC_SEGMENT_SECONDS": "dez"}
     result = _run_import_with_env(env)

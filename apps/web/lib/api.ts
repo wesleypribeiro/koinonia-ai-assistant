@@ -17,6 +17,8 @@ export type RvcHealth = {
   reason: string | null;
   provider: string | null;
   model: string | null;
+  /** Motivo do fallback, só quando o principal caiu e o local assumiu. */
+  fallbackReason: string | null;
 };
 
 export type HealthStatus = {
@@ -106,6 +108,7 @@ export async function fetchHealthStatus(): Promise<HealthStatus> {
       reason?: unknown;
       provider?: unknown;
       model?: unknown;
+      fallback_reason?: unknown;
     };
   };
   if (
@@ -129,6 +132,10 @@ export async function fetchHealthStatus(): Promise<HealthStatus> {
       provider:
         typeof body.rvc.provider === "string" ? body.rvc.provider : null,
       model: typeof body.rvc.model === "string" ? body.rvc.model : null,
+      fallbackReason:
+        typeof body.rvc.fallback_reason === "string"
+          ? body.rvc.fallback_reason
+          : null,
     },
   };
 }

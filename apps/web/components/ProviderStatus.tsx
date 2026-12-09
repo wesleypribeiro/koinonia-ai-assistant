@@ -7,11 +7,12 @@ import { ApiError, fetchHealthStatus, type HealthStatus } from "@/lib/api";
  * Faixa de status do provedor de voz (change voice-provider-selection,
  * formato compacto na change jarvis-interface).
  *
- * Consulta o `GET /health` ao montar e exibe o provedor local, o
+ * Consulta o `GET /health` ao montar e exibe o provedor ativo, o
  * modelo carregado e a disponibilidade, com o motivo explícito quando
- * indisponível. A atualização é manual (botão "Atualizar"); não há
- * polling automático, porque o estado do provedor só muda quando o
- * backend reinicia ou a configuração muda.
+ * indisponível e o motivo do fallback quando o provedor local assumiu
+ * no lugar do principal. A atualização é manual (botão "Atualizar");
+ * não há polling automático, porque o estado do provedor só muda
+ * quando o backend reinicia ou a configuração muda.
  */
 
 type LoadState = "loading" | "ready" | "error";
@@ -91,6 +92,12 @@ export default function ProviderStatus() {
                 <> — {health.rvc.reason}</>
               )}
             </span>
+            {health.rvc.fallbackReason !== null && (
+              <span className="text-amber-300">
+                <span className="font-medium text-amber-200">Fallback:</span>{" "}
+                <span>{health.rvc.fallbackReason}</span>
+              </span>
+            )}
           </>
         )}
 

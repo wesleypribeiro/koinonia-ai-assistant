@@ -113,8 +113,32 @@ describe("api do backend de conversa", () => {
     expect(health.rvc.available).toBe(true);
     expect(health.rvc.provider).toBe("rvc-local");
     expect(health.rvc.model).toBe("Eric_Cartman_PTBR");
+    expect(health.rvc.fallbackReason).toBeNull();
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
       "http://localhost:8000/health",
+    );
+  });
+
+  it("devolve o motivo do fallback quando o principal caiu", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        status: "ok",
+        service: "koinonia-ai-assistant",
+        environment: "test",
+        rvc: {
+          available: true,
+          reason: null,
+          provider: "rvc-local",
+          model: "Eric_Cartman_PTBR",
+          fallback_reason:
+            "Provedor rvc-colab indisponível: Endpoint do Colab não configurado.",
+        },
+      }),
+    );
+    const health = await fetchHealthStatus();
+    expect(health.rvc.provider).toBe("rvc-local");
+    expect(health.rvc.fallbackReason).toBe(
+      "Provedor rvc-colab indisponível: Endpoint do Colab não configurado.",
     );
   });
 
