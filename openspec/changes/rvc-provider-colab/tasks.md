@@ -27,7 +27,15 @@
 - [x] 3.3 Registrar as versões e os padrões usados (sem dependência nova; cliente HTTP só de biblioteca padrão) e verificar que os lockfiles e o `.env.example` estão atualizados
 - [ ] 3.4 Verificar de ponta a ponta com o Colab real do Wesley e medir com o ferramental de benchmark (`apps/api/scripts/benchmark_synthesize.py`, 6 textos fixos), registrando os números medidos sem inventar valores, com as condições do Colab (GPU efetiva, sessão, origem da URL, `RVC_SEGMENT_SECONDS` vigente)
 
-  Pendente — verificação pelo Wesley, com uma sessão do Colab viva e o notebook de inferência no ar. Sem ela, a change NÃO é arquivada.
+  Pendente — verificação pelo Wesley, com uma sessão do Colab viva e o notebook de inferência no ar (`koinonia-rvc-colab.ipynb`). Sem ela, a change NÃO é arquivada.
+
+## 4. Notebook do Colab (endpoint de inferência)
+
+- [x] 4.1 Criar o notebook `openspec/changes/rvc-provider-colab/koinonia-rvc-colab.ipynb` (verificação da GPU, instalação do Applio, upload/Drive do modelo, servidor `POST /convert`, túnel ngrok manual com o token do usuário, teste do endpoint), com os caminhos do modelo configuráveis no topo e verificação da assinatura do `convert_audio` em tempo de execução (só passa os parâmetros opcionais aceitos), e verificar que o notebook é um `.ipynb` válido (nbformat) e que as células de código compilam
+- [x] 4.2 Testar o contrato do endpoint localmente, sem Colab: extrair a célula do servidor e executá-la com um `VoiceConverter` falso (assinatura sem `filter_radius`, como a do Fedora), verificando WAV entra/WAV sai, query params lidos, Bearer exigido quando configurado, 401 sem token, 422 sem corpo e 500 quando a conversão não gera saída; e verificar com o `ColabRVCProvider` real do backend que ele converte um segmento através do servidor do notebook
+- [x] 4.3 Atualizar o `COLAB_SETUP.md` com a localização do notebook, como abri-lo no Colab (upload ou via GitHub), o fluxo manual atualizado (incluindo a rota `/convert`) e manter o "o que NÃO fazer", e atualizar o README com a referência ao notebook
+
+  Testado localmente: 15 verificações do servidor do notebook com o conversor falso + 1 conversão de ponta a ponta com o `ColabRVCProvider` real contra o servidor do notebook. Só o Colab real pode verificar: instalação do Applio no Colab, GPU, `VoiceConverter` real, túnel ngrok e latência — pendente na tarefa 3.4.
 
 ## Workflow follow-up
 
