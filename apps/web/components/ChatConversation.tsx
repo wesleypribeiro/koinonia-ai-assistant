@@ -21,9 +21,12 @@ import { splitReplyIntoSegments } from "@/lib/sentences";
  *
  * Orquestração: voz → transcrição → LLM → síntese → reprodução.
  * O histórico vive apenas na memória da sessão (recarregar a página o
- * limpa). Uma falha em qualquer etapa exibe erro explícito e nunca
- * apaga o histórico: a resposta em texto continua visível mesmo se a
- * voz falhar, e a mensagem do usuário permanece mesmo se o LLM falhar.
+ * limpa). O texto da resposta é revelado por trecho, no momento em que
+ * o áudio do trecho começa a tocar, para texto e voz chegarem juntos;
+ * se a síntese ou a reprodução de um trecho falhar, o texto restante é
+ * revelado mesmo assim, e a resposta escrita nunca se perde. Uma falha
+ * em qualquer etapa exibe erro explícito e nunca apaga o histórico: a
+ * mensagem do usuário permanece mesmo se o LLM falhar.
  */
 
 type Status = "idle" | "listening" | "processing" | "speaking";
@@ -71,16 +74,22 @@ export default function ChatConversation() {
     }
   }, [messages]);
 
-  async function playAudioBlob(blob: Blob): Promise<void> {
+  async function playAudioBlob(
+    blob: Blob,
+    onPlayStart?: () => void,
+  ): Promise<void> {
     const url = URL.createObjectURL(blob);
     try {
       const audio = new Audio(url);
       // A esfera reage ao áudio real da reprodução.
       levelSourceRef.current = createElementLevelSource(audio);
-      const ended = new Promise<void>((resolve) => {
+      const ended = new Promise<void>((resolve, reject) => {
         audio.onended = () => resolve();
+        audio.onerror = () => reject(new Error("Falha ao reproduzir o áudio."));
       });
       await audio.play();
+      // A reprodução começou de fato: o chamador pode sincronizar a interface.
+      onPlayStart?.();
       await ended;
     } finally {
       levelSourceRef.current?.close();
@@ -89,9 +98,40 @@ export default function ChatConversation() {
     }
   }
 
-  async function playReplyAudio(reply: string): Promise<void> {
+  /**
+   * Sintetiza e reproduz a resposta por trechos, revelando o texto de
+   * cada trecho no histórico no momento em que o áudio dele começa a
+   * tocar. Se a síntese ou a reprodução de um trecho falhar, o texto
+   * restante é revelado mesmo assim: a conversa nunca fica sem a
+   * resposta escrita por falha de áudio.
+   */
+  async function playReplyAudio(
+    reply: string,
+    history: ChatMessage[],
+    userMessage: ChatMessage,
+  ): Promise<void> {
     const segments = splitReplyIntoSegments(reply);
+    if (segments.length === 0) {
+      setMessages([
+        ...history,
+        userMessage,
+        { role: "assistant", content: reply },
+      ]);
+      return;
+    }
     setStatus("speaking");
+    let revealedSegments = 0;
+    const revealSegment = (segment: string) => {
+      setMessages((previous) => {
+        const last = previous[previous.length - 1];
+        if (last !== undefined && last.role === "assistant") {
+          const content =
+            last.content === "" ? segment : `${last.content} ${segment}`;
+          return [...previous.slice(0, -1), { role: "assistant", content }];
+        }
+        return [...previous, { role: "assistant", content: segment }];
+      });
+    };
     try {
       for (let index = 0; index < segments.length; index += 1) {
         setSpeechPart({ current: index + 1, total: segments.length });
@@ -114,9 +154,15 @@ export default function ChatConversation() {
             "Voz personalizada indisponível no momento — usando a voz padrão.",
           );
         }
-        await playAudioBlob(result.audio);
+        await playAudioBlob(result.audio, () => {
+          revealSegment(segments[index]);
+          revealedSegments = index + 1;
+        });
       }
     } catch {
+      for (const segment of segments.slice(revealedSegments)) {
+        revealSegment(segment);
+      }
       setVoiceWarning(
         "Voz indisponível no momento: a resposta está apenas em texto.",
       );
@@ -142,12 +188,9 @@ export default function ChatConversation() {
     setStatus("processing");
     try {
       const reply = await sendChatMessage(history, trimmed);
-      const assistantMessage: ChatMessage = {
-        role: "assistant",
-        content: reply,
-      };
-      setMessages([...history, userMessage, assistantMessage]);
-      await playReplyAudio(reply);
+      // A resposta NÃO aparece inteira de uma vez: cada trecho é
+      // revelado no histórico quando o áudio dele começa a tocar.
+      await playReplyAudio(reply, history, userMessage);
     } catch (err) {
       const detail =
         err instanceof ApiError
@@ -230,6 +273,12 @@ export default function ChatConversation() {
         <p className="text-sm tabular-nums text-slate-400">{latency}</p>
       )}
 
+      {/*
+        Sem aria-live no histórico: anunciar cada trecho revelado faria o
+        leitor de tela falar fragmentos no meio da reprodução. O progresso
+        da fala é anunciado pela linha de estado (role="status") e o texto
+        completo fica no DOM para leitura no ritmo do usuário.
+      */}
       <ol
         ref={historyRef}
         aria-label="Histórico da sessão"

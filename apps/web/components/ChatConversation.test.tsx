@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatConversation from "./ChatConversation";
+import { splitReplyIntoSegments } from "@/lib/sentences";
 
 function jsonResponse(
   body: unknown,
@@ -26,8 +27,15 @@ function jsonResponse(
 
 class MockAudio {
   static instances: MockAudio[] = [];
-  play = vi.fn().mockResolvedValue(undefined);
+  static playShouldFail = false;
+  play = vi.fn().mockImplementation(() => {
+    if (MockAudio.playShouldFail) {
+      return Promise.reject(new Error("falha de reprodução"));
+    }
+    return Promise.resolve(undefined);
+  });
   onended: (() => void) | null = null;
+  onerror: (() => void) | null = null;
 
   constructor(public src: string) {
     MockAudio.instances.push(this);
@@ -50,8 +58,14 @@ class MockMediaRecorder {
 }
 
 describe("ChatConversation", () => {
+  const longReply =
+    "Esta é a primeira frase da resposta, longa o suficiente para ocupar um trecho. " +
+    "Esta é a segunda frase da resposta, também longa o suficiente para o mesmo trecho. " +
+    "Esta é a terceira frase da resposta, que vai para o trecho seguinte da reprodução.";
+
   beforeEach(() => {
     MockAudio.instances = [];
+    MockAudio.playShouldFail = false;
     MockMediaRecorder.instances = [];
     vi.stubGlobal("Audio", MockAudio);
     vi.stubGlobal("MediaRecorder", MockMediaRecorder);
@@ -144,10 +158,8 @@ describe("ChatConversation", () => {
   });
 
   it("reproduz respostas longas em trechos e mostra a latência", async () => {
-    const longReply =
-      "Esta é a primeira frase da resposta, longa o suficiente para ocupar um trecho. " +
-      "Esta é a segunda frase da resposta, também longa o suficiente para o mesmo trecho. " +
-      "Esta é a terceira frase da resposta, que vai para o trecho seguinte da reprodução.";
+    const segments = splitReplyIntoSegments(longReply);
+    expect(segments).toHaveLength(2);
     vi.mocked(fetch).mockImplementation(
       async (url: Parameters<typeof fetch>[0]) => {
         if (String(url).endsWith("/chat")) {
@@ -164,7 +176,8 @@ describe("ChatConversation", () => {
       },
     );
     render(<ChatConversation />);
-    await sendText("Oi", longReply);
+    // O texto do primeiro trecho aparece quando o áudio dele começa a tocar.
+    await sendText("Oi", segments[0]);
     await waitFor(() => expect(MockAudio.instances.length).toBe(1));
     expect(screen.getByRole("status")).toHaveTextContent(
       "Falando (parte 1 de 2)…",
@@ -172,6 +185,9 @@ describe("ChatConversation", () => {
     expect(
       screen.getByText(/Parte 1 de 2 · síntese .* · RVC 1.2 s/),
     ).toBeInTheDocument();
+    // O segundo trecho ainda não foi revelado.
+    expect(screen.queryByText(segments[1])).not.toBeInTheDocument();
+    expect(screen.queryByText(longReply)).not.toBeInTheDocument();
     const synthesizeCalls = () =>
       vi
         .mocked(fetch)
@@ -185,9 +201,74 @@ describe("ChatConversation", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Falando (parte 2 de 2)…",
     );
+    // Com o segundo trecho tocando, o texto completo está visível.
+    expect(screen.getByText(longReply)).toBeInTheDocument();
     act(() => {
       MockAudio.instances[1].onended?.();
     });
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("revela o texto restante quando a síntese de um trecho falha", async () => {
+    const segments = splitReplyIntoSegments(longReply);
+    expect(segments).toHaveLength(2);
+    let synthesizeCalls = 0;
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/chat")) {
+          return jsonResponse({ reply: longReply });
+        }
+        if (String(url).endsWith("/synthesize")) {
+          synthesizeCalls += 1;
+          if (synthesizeCalls > 1) {
+            throw new Error("falha de rede");
+          }
+          return jsonResponse({}, 200, {
+            "x-koinonia-rvc": "converted",
+          });
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    await sendText("Oi", segments[0]);
+    await waitFor(() => expect(MockAudio.instances.length).toBe(1));
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    // A falha no segundo trecho revela o texto restante e avisa.
+    await waitFor(() =>
+      expect(screen.getByText(longReply)).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText(
+        "Voz indisponível no momento: a resposta está apenas em texto.",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("revela o texto quando a reprodução do áudio falha", async () => {
+    MockAudio.playShouldFail = true;
+    render(<ChatConversation />);
+    fireEvent.change(screen.getByLabelText("Mensagem"), {
+      target: { value: "Oi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    // A falha na reprodução revela o texto e avisa, sem deixar a
+    // conversa sem a resposta escrita.
+    await waitFor(() =>
+      expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText(
+        "Voz indisponível no momento: a resposta está apenas em texto.",
+      ),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole("status")).not.toBeInTheDocument(),
     );
@@ -222,7 +303,8 @@ describe("ChatConversation", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
     fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
     await screen.findByText("oi, tudo bem");
-    expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument();
+    // A resposta aparece quando o áudio dela começa a tocar.
+    await screen.findByText("Olá! Tudo bem?");
   });
 
   it("mostra erro do LLM e mantém a mensagem e o histórico", async () => {

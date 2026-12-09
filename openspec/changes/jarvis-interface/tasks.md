@@ -24,6 +24,8 @@
 
 - [x] 1.8 Correção de CORS no backend (bug encontrado na verificação 2.1, 2026-12-09): o backend FastAPI não tinha `CORSMiddleware`, então o navegador bloqueava as respostas — o log do uvicorn no Fedora mostrava `GET /health 200 OK`, mas a interface exibia "Backend indisponível: Não foi possível consultar o backend". Adicionado `CORSMiddleware` em `apps/api/app/main.py` liberando só as origens locais do frontend (`http://localhost:3000` e `http://127.0.0.1:3000`), métodos GET/POST/OPTIONS, cabeçalho `Content-Type` e expondo `X-Koinonia-RVC`, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds` (sem eles o navegador não lê os cabeçalhos da síntese); testes em `apps/api/tests/test_cors.py` (preflight, GET com origem permitida, exposição dos cabeçalhos RVC e origem não listada sem `allow-origin`)
 
+- [x] 1.9 Sincronização do texto com o áudio (feedback do Wesley na verificação 2.1, 2026-12-09: "a resposta está chegando antes do áudio"): a resposta do `/chat` não aparece mais inteira de uma vez — cada trecho é revelado no histórico quando o áudio dele começa a tocar (`ChatConversation.playReplyAudio` com callback `onPlayStart` em `playAudioBlob`, chamado após `audio.play()` resolver); se a síntese ou a reprodução de um trecho falhar (incluindo erro do elemento de áudio via `onerror`), o texto restante é revelado e o aviso de voz indisponível é exibido; sem `aria-live` no histórico (decisão documentada no código: o progresso é anunciado pela linha de estado `role="status"` e o texto completo fica no DOM); delta de spec em `specs/selecao-provedor-voz/spec.md` (requisito "Texto da resposta sincronizado com o áudio"); testes em `apps/web/components/ChatConversation.test.tsx` (revelação por trecho, fallback na falha de síntese e na falha de reprodução)
+
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
 - [ ] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: a esfera pulsa com a voz do microfone enquanto grava e com a voz da assistente enquanto fala, e fica estática no silêncio; entrar e sair da tela cheia pelo botão e pelo Esc; conferir o histórico rolando até a mensagem mais recente numa conversa longa; conferir a interface no celular (formato vertical, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
@@ -46,6 +48,13 @@
 - Frontend (Vitest): **60 passed** em 9 arquivos (sem mudanças no frontend).
 - `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
 - Causa: o backend não tinha `CORSMiddleware`; o navegador descartava as respostas mesmo com HTTP 200, e a interface mostrava "Backend indisponível" no Fedora. A correção libera só `http://localhost:3000` e `http://127.0.0.1:3000` e expõe os cabeçalhos `X-Koinonia-RVC-*`.
+
+## Sincronização do texto com o áudio (2026-12-09, tarefa 1.9)
+
+- Backend (Pytest): **82 passed** (sem mudanças no backend).
+- Frontend (Vitest): **62 passed** em 9 arquivos (60 + 2 novos: fallback na falha de síntese e na falha de reprodução).
+- `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
+- Causa: na verificação no navegador real, Wesley notou que o texto da resposta chegava antes do áudio — o texto vinha do `/chat` na hora e o áudio precisava da síntese (Edge TTS + RVC, ~5 s). Agora cada trecho é revelado no histórico quando o áudio dele começa a tocar, e o texto restante é revelado mesmo se a voz falhar.
 
 ## Workflow follow-up
 
