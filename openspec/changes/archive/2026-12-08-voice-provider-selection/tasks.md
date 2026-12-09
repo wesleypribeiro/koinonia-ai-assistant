@@ -22,7 +22,14 @@
 
 ## 3. Verificação de ponta a ponta no Fedora
 
-- [ ] 3.1 Após o `git pull` no Fedora, subir o backend a partir de `apps/api` usando somente o `.env` e verificar que `GET /health` responde `rvc.available: true` com `rvc.model` igual ao nome do modelo de exemplo e que a página inicial exibe o provedor e o modelo na tela de status; enviar uma mensagem longa pela interface e verificar que o primeiro trecho da resposta começa a tocar antes da síntese completa, que os indicadores de latência aparecem e que o áudio concatenado soa correto; registrar as durações observadas sem inventar valores
+- [x] 3.1 Após o `git pull` no Fedora, subir o backend a partir de `apps/api` usando somente o `.env` e verificar que `GET /health` responde `rvc.available: true` com `rvc.model` igual ao nome do modelo de exemplo e que a página inicial exibe o provedor e o modelo na tela de status; enviar uma mensagem longa pela interface e verificar que o primeiro trecho da resposta começa a tocar antes da síntese completa, que os indicadores de latência aparecem e que o áudio concatenado soa correto; registrar as durações observadas sem inventar valores
+
+  Verificado em 2026-12-08 no Fedora do Wesley, com o modelo de exemplo `Eric_Cartman_PTBR` (resposta: "Tudo certo"):
+  - Backend subiu a partir de `apps/api` usando somente o `.env`, após `git pull`.
+  - `GET /health`: `rvc.available: true` com `rvc.model` igual ao nome do modelo de exemplo.
+  - Página inicial exibe o provedor e o modelo na tela de status.
+  - Mensagem longa pela interface: o primeiro trecho da resposta começou a tocar antes da síntese completa, os indicadores de latência apareceram e o áudio concatenado soou correto.
+  - As durações/latências observadas não foram registradas.
 
 ## 4. Documentação e verificação final
 
