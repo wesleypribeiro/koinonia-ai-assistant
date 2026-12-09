@@ -108,6 +108,20 @@ describe("LiliAvatar", () => {
     expect(lookAtTarget?.z).toBeCloseTo(0, 5);
   });
 
+  it("baixa os braços ao carregar o modelo", async () => {
+    const scene = new THREE.Group();
+    const left = new THREE.Object3D();
+    left.name = "LeftShoulder";
+    const right = new THREE.Object3D();
+    right.name = "RightShoulder";
+    scene.add(left, right);
+    mockedLoad.mockResolvedValue({ scene } as never);
+    render(<LiliAvatar state="idle" getLevel={() => 0} />);
+    await screen.findByTestId("avatar-canvas");
+    await waitFor(() => expect(left.rotation.z).toBeCloseTo(-1.35, 10));
+    expect(right.rotation.z).toBeCloseTo(1.35, 10);
+  });
+
   it("renderiza o container com prefers-reduced-motion", async () => {
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === "(prefers-reduced-motion: reduce)",

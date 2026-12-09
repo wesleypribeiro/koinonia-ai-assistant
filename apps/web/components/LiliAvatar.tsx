@@ -12,6 +12,7 @@ import {
   findHeadBone,
   findMouthControl,
   frameAvatar,
+  poseArmsDown,
   type MouthControl,
 } from "@/lib/avatar-controls";
 import { getAvatarModelUrl, loadAvatarModel } from "@/lib/avatar-loader";
@@ -38,9 +39,10 @@ import type { OrbState } from "./AudioOrb";
  *
  * O enquadramento é da cintura para cima: a câmera mira o centro da
  * região cintura–cabeça e a distância sai da bounding box do modelo
- * (ver `computeWaistUpFraming`), então os braços em T ficam fora do
- * quadro a partir do cotovelo. Os braços não são reposados — o pedido
- * é enquadramento, não mudar a pose do rig.
+ * (ver `computeWaistUpFraming`). Os braços são baixados ao lado do
+ * corpo ao carregar o modelo (`poseArmsDown`, rotação dos ombros),
+ * então no quadro aparece o torso com os braços ao lado, como num
+ * retrato de meio corpo.
  *
  * A renderização real só pode ser validada num navegador com WebGL
  * (tarefa 4.1); em jsdom, os testes usam o loader e o Canvas falsos.
@@ -96,11 +98,13 @@ function AvatarScene({
   const headRef = useRef<THREE.Object3D | null>(null);
   const jawRef = useRef(0);
 
-  // Enquadra o modelo (cintura para cima) e descobre os controles de
-  // animação, uma vez por modelo. A câmera é posicionada a partir da
-  // bounding box real; sem enquadramento válido, fica a posição
+  // Repousa os braços ao lado do corpo, enquadra o modelo (cintura
+  // para cima) e descobre os controles de animação, uma vez por modelo.
+  // A pose vem antes do enquadramento. A câmera é posicionada a partir
+  // da bounding box real; sem enquadramento válido, fica a posição
   // padrão do `<Canvas>` e o modelo aparece inteiro.
   useEffect(() => {
+    poseArmsDown(gltf.scene);
     frameAvatar(gltf.scene);
     const framing = computeWaistUpFraming(
       new THREE.Box3().setFromObject(gltf.scene),

@@ -7,6 +7,7 @@ import {
   findHeadBone,
   findMouthControl,
   frameAvatar,
+  poseArmsDown,
 } from "./avatar-controls";
 
 function morphMesh(dictionary: Record<string, number>): THREE.Mesh {
@@ -117,6 +118,80 @@ describe("findHeadBone", () => {
   });
 });
 
+describe("poseArmsDown", () => {
+  function shoulder(name: string): THREE.Object3D {
+    const bone = new THREE.Object3D();
+    bone.name = name;
+    return bone;
+  }
+
+  it("baixa os dois braços com rotações de sinais opostos", () => {
+    // Ombros aninhados sob outro osso, como no rig real (Armature >
+    // Hips > Spine > ... > LeftShoulder).
+    const scene = new THREE.Group();
+    const spine = new THREE.Object3D();
+    spine.name = "Spine2";
+    const left = shoulder("LeftShoulder");
+    const right = shoulder("RightShoulder");
+    // Valores iniciais diferentes de zero: a pose é absoluta, não soma.
+    left.rotation.set(0.1, 0.2, 0.5);
+    right.rotation.set(-0.1, 0.3, -0.5);
+    spine.add(left, right);
+    scene.add(spine);
+    poseArmsDown(scene);
+    expect(left.rotation.z).toBeCloseTo(-1.35, 10);
+    expect(right.rotation.z).toBeCloseTo(1.35, 10);
+    expect(left.rotation.x).toBeCloseTo(0.1, 10);
+    expect(left.rotation.y).toBeCloseTo(0.2, 10);
+    expect(right.rotation.x).toBeCloseTo(-0.1, 10);
+    expect(right.rotation.y).toBeCloseTo(0.3, 10);
+  });
+
+  it("não quebra num modelo sem os ombros", () => {
+    const scene = new THREE.Group();
+    const head = new THREE.Object3D();
+    head.name = "Head";
+    scene.add(head);
+    expect(() => poseArmsDown(scene)).not.toThrow();
+    expect(head.rotation.z).toBe(0);
+  });
+
+  it("repousa o ombro presente quando só há um", () => {
+    const scene = new THREE.Group();
+    scene.add(shoulder("LeftShoulder"));
+    expect(() => poseArmsDown(scene)).not.toThrow();
+    const left = scene.getObjectByName("LeftShoulder");
+    expect(left?.rotation.z).toBeCloseTo(-1.35, 10);
+  });
+
+  it("não altera outros ossos", () => {
+    const scene = new THREE.Group();
+    const head = new THREE.Object3D();
+    head.name = "Head";
+    const arm = new THREE.Object3D();
+    arm.name = "LeftArm";
+    scene.add(shoulder("LeftShoulder"), shoulder("RightShoulder"), head, arm);
+    poseArmsDown(scene);
+    expect(head.rotation.z).toBe(0);
+    expect(arm.rotation.z).toBe(0);
+  });
+
+  it("aplicar duas vezes dá o mesmo resultado", () => {
+    const scene = new THREE.Group();
+    scene.add(shoulder("LeftShoulder"), shoulder("RightShoulder"));
+    poseArmsDown(scene);
+    poseArmsDown(scene);
+    expect(scene.getObjectByName("LeftShoulder")?.rotation.z).toBeCloseTo(
+      -1.35,
+      10,
+    );
+    expect(scene.getObjectByName("RightShoulder")?.rotation.z).toBeCloseTo(
+      1.35,
+      10,
+    );
+  });
+});
+
 describe("frameAvatar", () => {
   it("escala para a altura alvo e apoia a base em y = 0", () => {
     const scene = new THREE.Group();
@@ -181,7 +256,7 @@ describe("computeWaistUpFraming", () => {
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.7);
   });
 
-  it("a janela horizontal deixa os braços em T fora do quadro", () => {
+  it("a janela horizontal é mais estreita que a envergadura do modelo", () => {
     const framing = computeWaistUpFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
@@ -191,9 +266,10 @@ describe("computeWaistUpFraming", () => {
     const halfWidth =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    // A envergadura (1,7) é bem maior que a largura visível (~0,98):
-    // mãos, antebraços e cotovelos ficam fora; ombros e parte do braço
-    // continuam visíveis, como num retrato de meio corpo.
+    // A caixa é a de bind-pose (envergadura 1,7, braços em T), bem maior
+    // que a largura visível (~0,98). Os braços em si não ficam em T no
+    // quadro: `poseArmsDown` os baixa ao lado do corpo antes do
+    // enquadramento.
     expect(halfWidth).toBeLessThan(0.85);
     expect(halfWidth).toBeGreaterThan(0.22);
   });

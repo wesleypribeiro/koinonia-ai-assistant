@@ -166,9 +166,22 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Limitação honesta:** como o container é quadrado, a meia-largura visível é igual à meia-altura — os braços ficam fora do quadro a partir do cotovelo, mas ombros e parte do braço continuam visíveis, como num retrato de meio corpo. Esconder os braços por completo exigiria um viewport mais estreito que alto (mudar o tamanho do container) ou reposar os braços no rig (mudar a pose do modelo) — os dois fora do pedido, que é só enquadramento. A verificação 4.1 confirma visualmente se o corte ficou bom.
 
 **Alternativas consideradas:**
-- Reposar os braços por rotação dos ossos dos ombros — rejeitado: o pedido é enquadramento, não mudar a pose do rig; rotacionar ossos fora do idle previsto pode conflitar com as animações do modelo.
+- Reposar os braços por rotação dos ossos dos ombros — rejeitado na época: o pedido era enquadramento, não mudar a pose do rig; rotacionar ossos fora do idle previsto pode conflitar com as animações do modelo. **Revertido pela decisão 12:** a verificação visual mostrou que o enquadramento sozinho não tirou os braços em T do quadro quadrado, e o Wesley pediu para baixar os braços.
 - Estreitar o canvas dentro do container quadrado — rejeitado: deixaria faixas vazias nas laterais e mudaria o layout do console; o corte pela câmera já tira a pose estranha do quadro.
 - Manter o corpo inteiro — rejeitado: é exatamente o que o Wesley pediu para mudar.
+
+### 12. Braços baixados ao lado do corpo por rotação dos ombros
+
+**Decisão:** ao carregar o modelo, os braços são baixados para o lado do corpo por rotação dos ossos dos ombros (`poseArmsDown`, em `apps/web/lib/avatar-controls.ts`): `LeftShoulder.rotation.z = -1,35 rad` e `RightShoulder.rotation.z = +1,35 rad` (~77°, braços levemente afastados do corpo, uma postura de repouso natural). A pose é aplicada uma única vez, antes do enquadramento, e é absoluta (não incremental), então reaplicar não acumula; modelos sem os ombros passam sem alteração. O enquadramento cintura-para-cima (decisão 11), a boca, o idle, o fallback e a acessibilidade não mudam.
+
+**Racional:** o enquadramento sozinho não tirou os braços em T do quadro quadrado — na verificação visual (18:29 -03), os braços abertos continuavam visíveis e a pose parecia estranha. Baixar os braços no rig resolve na origem, sem mudar o tamanho do container nem o enquadramento, e os braços ao lado do corpo aparecem no quadro como num retrato de meio corpo.
+
+**Risco honesto:** a rotação pressupõe que o modelo olha para +Z e que o eixo Z local dos ombros está alinhado ao Z do modelo; se a orientação local dos ossos for outra, o sinal pode estar invertido e os braços subirem em vez de descerem. Só a verificação visual no navegador real confirma — se os braços aparecerem para cima, o conserto é inverter os sinais. O ângulo é uma constante nomeada (`SHOULDER_DOWN_ANGLE`) para esse ajuste ser trivial, e a tarefa 4.1 registra o alerta.
+
+**Alternativas consideradas:**
+- Enquadramento sozinho — já tentado (decisão 11) e insuficiente: os braços em T continuam no quadro quadrado.
+- Estreitar o container para um retrato vertical — rejeitado: mudaria o layout do console e o slot da esfera; o pedido é tirar a pose estranha, não mudar o tamanho do quadro.
+- Gerar o modelo já com os braços baixos no Avaturn — rejeitado: o Hub não oferece escolha de pose na exportação; a pose em T é a do modelo exportado.
 
 ## Risks / Trade-offs
 
@@ -180,6 +193,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 - **Novas dependências 3D (`three`, `@react-three/fiber`)** → Mitigação: são as bibliotecas padrão para 3D em React; o tamanho do bundle e o tempo de carregamento do modelo são medidos na implementação e registrados (tarefa 1.8); o fallback garante que a página abre mesmo sem o modelo.
 - **Next.js 16.5.1 com breaking changes** → Mitigação: a implementação SHALL ler o guia em `node_modules/next/dist/docs/` antes de escrever código (regra do `apps/web/AGENTS.md`) e verificar a compatibilidade do `@react-three/fiber` com o React 19.
 - **O avatar só pode ser validado com o modelo real num navegador real** → Mitigação: as funções de movimento são puras e testadas; a tarefa 4.1 no navegador real é o critério de aceitação; sem ela, a change não é arquivada.
+- **O sinal da rotação dos ombros pode estar invertido** → Mitigação: o ângulo é uma constante nomeada (`SHOULDER_DOWN_ANGLE`) e a pose é absoluta; a verificação 4.1 decide visualmente, e o conserto é inverter os sinais (ver decisão 12).
 
 ## Migration Plan
 

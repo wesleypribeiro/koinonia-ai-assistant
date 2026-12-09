@@ -58,12 +58,12 @@ export type WaistUpFraming = {
  * Enquadramento cintura-para-cima a partir da bounding box do modelo
  * já enquadrado por `frameAvatar` (base em y = 0, altura ~1,7): a
  * janela vertical vai da linha do quadril até o topo da cabeça, com
- * folga; a distância da câmera sai dessa meia-altura e do FOV. Como o
- * container é quadrado, a meia-largura visível é igual à meia-altura —
- * e como a envergadura dos braços em T é bem maior que isso, os braços
- * ficam fora do quadro a partir do cotovelo, restando ombros e parte
- * do braço. Retorna null quando a caixa é vazia ou degenerada, ou o
- * FOV é inválido, e a câmera não deve ser tocada nesses casos.
+ * folga; a distância da câmera sai dessa meia-altura e do FOV. A pose
+ * dos braços não entra neste cálculo — `poseArmsDown` baixa os braços
+ * antes do enquadramento, então no quadro os braços aparecem ao lado
+ * do corpo, como num retrato de meio corpo. Retorna null quando a
+ * caixa é vazia ou degenerada, ou o FOV é inválido, e a câmera não
+ * deve ser tocada nesses casos.
  */
 export function computeWaistUpFraming(
   box: THREE.Box3,
@@ -200,6 +200,54 @@ export function findHeadBone(scene: THREE.Object3D): THREE.Object3D | null {
     }
   });
   return head;
+}
+
+/**
+ * Ângulo de descida dos ombros, em radianos (~77°): a partir da pose
+ * em T (braços na horizontal), girar os ombros por este ângulo deixa
+ * os braços ao lado do corpo, levemente afastados — uma postura de
+ * repouso natural, não colados ao tronco.
+ */
+const SHOULDER_DOWN_ANGLE = 1.35;
+
+/** Procura um osso pelo nome exato (sem diferenciar maiúsculas). */
+function findBoneByName(
+  scene: THREE.Object3D,
+  name: string,
+): THREE.Object3D | null {
+  let found: THREE.Object3D | null = null;
+  scene.traverse((object) => {
+    if (found === null && object.name.toLowerCase() === name.toLowerCase()) {
+      found = object;
+    }
+  });
+  return found;
+}
+
+/**
+ * Repousa os braços ao lado do corpo, uma única vez, ao carregar o
+ * modelo — antes do enquadramento. Gira os ombros em torno do eixo Z
+ * com sinais opostos (`LeftShoulder` −1,35 rad, `RightShoulder`
+ * +1,35 rad), partindo da pose em T.
+ *
+ * Pressuposto: o modelo olha para +Z e o eixo Z local dos ombros está
+ * alinhado ao Z do modelo, de modo que girar em torno de Z baixa os
+ * braços. Se a orientação local dos ossos for outra, o sinal pode
+ * estar invertido e os braços subirem em vez de descerem — só a
+ * verificação visual no navegador real confirma; nesse caso o conserto
+ * é inverter os sinais (ver decisão 12 do `design.md`). A pose é
+ * absoluta (não incremental), então aplicar duas vezes dá o mesmo
+ * resultado, e modelos sem os ombros passam sem alteração.
+ */
+export function poseArmsDown(scene: THREE.Object3D): void {
+  const left = findBoneByName(scene, "LeftShoulder");
+  if (left !== null) {
+    left.rotation.z = -SHOULDER_DOWN_ANGLE;
+  }
+  const right = findBoneByName(scene, "RightShoulder");
+  if (right !== null) {
+    right.rotation.z = SHOULDER_DOWN_ANGLE;
+  }
 }
 
 /**
