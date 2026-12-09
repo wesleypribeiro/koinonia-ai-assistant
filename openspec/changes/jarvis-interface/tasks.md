@@ -4,13 +4,23 @@
 
 ## 1. Frontend — esfera, nível de áudio, histórico e tela cheia
 
-- [ ] 1.1 Criar `apps/web/lib/audio-level.ts` com `AudioLevelSource` (`getLevel(): number`, `close(): void`), `createMicrophoneLevelSource(stream)` e `createElementLevelSource(element)`, usando Web Audio `AnalyserNode`, RMS normalizado 0–1 com média móvel exponencial e piso de silêncio; a criação é tolerante (sem Web Audio, o nível é 0 e a conversa não quebra); e testes em `apps/web/lib/audio-level.test.ts` com a função pura de RMS e um `AudioContext` falso injetável
-- [ ] 1.2 Criar `apps/web/components/AudioOrb.tsx`: anéis concêntricos e núcleo ciano cuja escala e brilho seguem o nível de áudio via `requestAnimationFrame` com escrita direta no DOM (sem re-render por quadro); `role="img"` com `aria-label` do estado (`idle` | `listening` | `processing` | `speaking`); `prefers-reduced-motion` desativa a animação; mapeamento nível → estilo como função pura exportada (`levelToOrbStyle`); e testes em `apps/web/components/AudioOrb.test.tsx` (mapeamento, `aria-label` por estado, `prefers-reduced-motion`)
-- [ ] 1.3 Atualizar `apps/web/components/ChatConversation.tsx`: integrar a esfera (fonte de nível do microfone enquanto grava, fonte de nível do elemento de áudio enquanto reproduz), exibir a esfera acima da linha de estado, transformar a lista de mensagens em área rolável dedicada (`aria-label="Histórico da sessão"`) com rolagem automática para a mensagem mais recente, manter a reprodução segmentada, os indicadores de latência, o aviso de voz padrão e o tratamento de erros; atualizar `apps/web/components/ChatConversation.test.tsx`
-- [ ] 1.4 Criar `apps/web/components/FullscreenToggle.tsx`: botão com `aria-pressed` e rótulo visível que alterna a Fullscreen API e sincroniza o estado com o evento `fullscreenchange`; e testes em `apps/web/components/FullscreenToggle.test.tsx` com Fullscreen API falsa
-- [ ] 1.5 Atualizar `apps/web/components/ProviderStatus.tsx` para faixa compacta no cabeçalho do console, sem mudar o comportamento (consulta ao `/health`, atualização manual, motivo explícito); atualizar `apps/web/components/ProviderStatus.test.tsx` se necessário
-- [ ] 1.6 Atualizar `apps/web/app/page.tsx` para o layout console JARVIS (tema escuro fixo, coluna única mobile-first, cabeçalho com título e botão de tela cheia, faixa de status, conversa e URL do backend no rodapé) e `apps/web/app/globals.css` com as animações da esfera e o `prefers-reduced-motion`; atualizar `apps/web/app/page.test.tsx`
-- [ ] 1.7 Auditoria de acessibilidade e responsividade com as skills `ui-ux-pro-max` (`references/pro-rules.md`, checklist de entrega), `web-design-guidelines` (`references/command.md`) e `frontend-design`: contraste ≥ 4,5:1, alvos de toque ≥ 44×44 px, foco visível, rótulos em todos os controles, `prefers-reduced-motion` respeitado, sem rolagem horizontal em 360 px; registrar o resultado da auditoria aqui
+- [x] 1.1 Criar `apps/web/lib/audio-level.ts` com `AudioLevelSource` (`getLevel(): number`, `close(): void`), `createMicrophoneLevelSource(stream)` e `createElementLevelSource(element)`, usando Web Audio `AnalyserNode`, RMS normalizado 0–1 com média móvel exponencial e piso de silêncio; a criação é tolerante (sem Web Audio, o nível é 0 e a conversa não quebra); e testes em `apps/web/lib/audio-level.test.ts` com a função pura de RMS e um `AudioContext` falso injetável
+- [x] 1.2 Criar `apps/web/components/AudioOrb.tsx`: anéis concêntricos e núcleo ciano cuja escala e brilho seguem o nível de áudio via `requestAnimationFrame` com escrita direta no DOM (sem re-render por quadro); `role="img"` com `aria-label` do estado (`idle` | `listening` | `processing` | `speaking`); `prefers-reduced-motion` desativa a animação; mapeamento nível → estilo como função pura exportada (`levelToOrbStyle`); e testes em `apps/web/components/AudioOrb.test.tsx` (mapeamento, `aria-label` por estado, `prefers-reduced-motion`)
+- [x] 1.3 Atualizar `apps/web/components/ChatConversation.tsx`: integrar a esfera (fonte de nível do microfone enquanto grava, fonte de nível do elemento de áudio enquanto reproduz), exibir a esfera acima da linha de estado, transformar a lista de mensagens em área rolável dedicada (`aria-label="Histórico da sessão"`) com rolagem automática para a mensagem mais recente, manter a reprodução segmentada, os indicadores de latência, o aviso de voz padrão e o tratamento de erros; atualizar `apps/web/components/ChatConversation.test.tsx`
+- [x] 1.4 Criar `apps/web/components/FullscreenToggle.tsx`: botão com `aria-pressed` e rótulo visível que alterna a Fullscreen API e sincroniza o estado com o evento `fullscreenchange`; e testes em `apps/web/components/FullscreenToggle.test.tsx` com Fullscreen API falsa
+- [x] 1.5 Atualizar `apps/web/components/ProviderStatus.tsx` para faixa compacta no cabeçalho do console, sem mudar o comportamento (consulta ao `/health`, atualização manual, motivo explícito); atualizar `apps/web/components/ProviderStatus.test.tsx` se necessário
+- [x] 1.6 Atualizar `apps/web/app/page.tsx` para o layout console JARVIS (tema escuro fixo, coluna única mobile-first, cabeçalho com título e botão de tela cheia, faixa de status, conversa e URL do backend no rodapé) e `apps/web/app/globals.css` com as animações da esfera e o `prefers-reduced-motion`; atualizar `apps/web/app/page.test.tsx`
+- [x] 1.7 Auditoria de acessibilidade e responsividade com as skills `ui-ux-pro-max` (`references/pro-rules.md`, checklist de entrega), `web-design-guidelines` (`references/command.md`) e `frontend-design`: contraste ≥ 4,5:1, alvos de toque ≥ 44×44 px, foco visível, rótulos em todos os controles, `prefers-reduced-motion` respeitado, sem rolagem horizontal em 360 px; registrar o resultado da auditoria aqui
+
+  Auditoria realizada em 2026-12-08 (código, sem navegador real — a verificação visual e com microfone é a tarefa 2.1):
+  - Contraste: texto principal `#f1f5f9` sobre `#05080f` (~17:1), secundário `#94a3b8` (~7:1), acento ciano sobre fundo escuro e sobre o botão de envio (~10:1) — todos acima de 4,5:1. Achado e corrigido: o rodapé usava `slate-500` (~4,2:1) e passou para `slate-400`.
+  - Toque: todos os botões e o campo de texto têm altura mínima de 44 px (`min-h-11`); `cursor-pointer` e `touch-manipulation` adicionados aos botões; espaçamento de 8 px entre os controles do compositor.
+  - Foco: `focus-visible:outline-2` com anel ciano em todos os controles; sem `outline-none`.
+  - Rótulos: campo de texto com `label` (`htmlFor`), botões com rótulo visível, SVG decorativo com `aria-hidden`, esfera com `role="img"` e `aria-label` do estado, avisos com `role="status"`/`role="alert"`, hierarquia `h1` → `h2` e skip link "Pular para a conversa" adicionados.
+  - Movimento: `prefers-reduced-motion` desativa o anel giratório (CSS) e a animação da esfera (JS); o anel é um loop decorativo mudo, que para sob movimento reduzido.
+  - Layout: `h-dvh`, coluna única `max-w-2xl`, sem rolagem horizontal (conteúdo com `min-w-0`, faixa de status com `flex-wrap`, título com quebra); safe-area no topo e embaixo do console; `theme-color` `#05080f` no layout.
+  - Exceção consciente: o brilho da esfera é animado via `box-shadow` (não só `transform`/`opacity`), num único elemento e sem impacto em layout — documentado aqui em vez de escondido.
+  - Não verificável nesta VM (fica para 2.1): aparência real em 360 px, comportamento com leitor de tela e a esfera com áudio real.
 
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
@@ -18,8 +28,15 @@
 
 ## 3. Documentação e verificação final
 
-- [ ] 3.1 Atualizar o `README.md` com a interface JARVIS, a esfera reagindo ao áudio real e o modo tela cheia; atualizar o `ARCHITECTURE.md` se a estrutura do frontend mudar de forma relevante
-- [ ] 3.2 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+- [x] 3.1 Atualizar o `README.md` com a interface JARVIS, a esfera reagindo ao áudio real e o modo tela cheia; atualizar o `ARCHITECTURE.md` se a estrutura do frontend mudar de forma relevante
+- [x] 3.2 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+
+## Verificação local (2026-12-08)
+
+- Backend (Pytest): **78 passed** (sem mudanças no backend).
+- Frontend (Vitest): **60 passed** em 9 arquivos (32 da baseline + 28 novos: nível de áudio 11, esfera 10, tela cheia 3, conversa 3, página 1).
+- `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
+- Ajustes durante a implementação: o `boxShadow` normalizado pelo jsdom exigiu asserções por conteúdo em vez de string exata no teste da esfera; a auditoria de acessibilidade (tarefa 1.7) corrigiu o contraste do rodapé (`slate-500` → `slate-400`), adicionou skip link, `cursor-pointer`/`touch-manipulation` nos botões, safe-area no topo do console e `theme-color` no layout.
 
 ## Workflow follow-up
 

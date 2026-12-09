@@ -46,4 +46,23 @@ describe("Home", () => {
     expect(await screen.findByText("rvc-local")).toBeInTheDocument();
     expect(screen.getByText("Eric_Cartman_PTBR")).toBeInTheDocument();
   });
+
+  it("exibe o botão de tela cheia e a esfera da assistente", async () => {
+    render(<Home />);
+    expect(
+      screen.getByRole("button", { name: "Entrar em tela cheia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Esfera da assistente — em espera" }),
+    ).toBeInTheDocument();
+    // Aguarda a consulta assíncrona do status do provedor terminar.
+    await screen.findByText("rvc-local");
+  });
+
+  it("oferece atalho para pular para a conversa", () => {
+    render(<Home />);
+    expect(
+      screen.getByRole("link", { name: "Pular para a conversa" }),
+    ).toHaveAttribute("href", "#conversa");
+  });
 });

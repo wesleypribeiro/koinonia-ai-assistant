@@ -3,6 +3,26 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* O console JARVIS é escuro por definição (change jarvis-interface):
+     a barra de rolagem e os controles nativos seguem o tema escuro. */
+  color-scheme: dark;
+}
+
+/* Anel externo da esfera JARVIS: rotação lenta e contínua. */
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orb-ring {
+  animation: orb-spin 24s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-ring {
+    animation: none;
+  }
 }
 
 @theme inline {

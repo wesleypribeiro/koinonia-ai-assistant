@@ -1,27 +1,37 @@
 import ChatConversation from "@/components/ChatConversation";
+import FullscreenToggle from "@/components/FullscreenToggle";
 import ProviderStatus from "@/components/ProviderStatus";
 import { config } from "@/lib/config";
 
 /**
- * Página inicial — conversa por texto e voz (change voice-conversation-core).
+ * Página inicial — console JARVIS (change jarvis-interface).
  *
- * A interface JARVIS, a esfera animada e o modo tela cheia pertencem a
- * changes futuras e não entram aqui.
+ * Console escuro fixo, em coluna única mobile-first: cabeçalho com
+ * título e botão de tela cheia, faixa de status do provedor, esfera
+ * animada, histórico da sessão e compositor. A conversa por texto e
+ * voz, a reprodução segmentada e os indicadores de latência vivem no
+ * ChatConversation; o fluxo de gravação do Reels é outra change.
  */
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center gap-4 bg-zinc-50 px-8 py-10 font-sans dark:bg-black">
-      <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        Koinonia AI Assistant
-      </h1>
-      <p className="max-w-md text-center text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-        Converse por texto ou voz, em português brasileiro.
-      </p>
+    <main className="flex h-dvh flex-col items-center gap-4 overflow-hidden bg-[#05080f] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] font-sans text-slate-100 sm:px-8">
+      <a
+        href="#conversa"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-2 focus:text-slate-950"
+      >
+        Pular para a conversa
+      </a>
+      <header className="flex w-full max-w-2xl items-center justify-between gap-2">
+        <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+          Koinonia AI Assistant
+        </h1>
+        <FullscreenToggle />
+      </header>
       <ProviderStatus />
       <ChatConversation />
-      <p className="text-sm text-zinc-500 dark:text-zinc-500">
+      <footer className="w-full max-w-2xl text-center text-xs text-slate-400">
         Backend: <code>{config.NEXT_PUBLIC_API_URL}</code>
-      </p>
+      </footer>
     </main>
   );
 }

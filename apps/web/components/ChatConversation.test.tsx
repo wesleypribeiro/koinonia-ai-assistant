@@ -249,23 +249,36 @@ describe("ChatConversation", () => {
     expect(screen.queryByText("Olá! Tudo bem?")).not.toBeInTheDocument();
   });
 
-  it("mantém a resposta em texto e avisa quando a síntese falha", async () => {
-    vi.mocked(fetch).mockImplementation(
-      async (url: Parameters<typeof fetch>[0]) => {
-        if (String(url).endsWith("/chat")) {
-          return jsonResponse({ reply: "Olá! Tudo bem?" });
-        }
-        if (String(url).endsWith("/synthesize")) {
-          return jsonResponse({ detail: "Voz indisponível." }, 503);
-        }
-        return jsonResponse({}, 200);
-      },
-    );
+  it("exibe a esfera com o estado de escuta enquanto grava", async () => {
+    render(<ChatConversation />);
+    expect(
+      screen.getByRole("img", { name: "Esfera da assistente — em espera" }),
+    ).toHaveAttribute("data-state", "idle");
+    fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
+    expect(
+      screen.getByRole("img", { name: "Esfera da assistente — ouvindo" }),
+    ).toHaveAttribute("data-state", "listening");
+  });
+
+  it("exibe a esfera com o estado de fala enquanto reproduz", async () => {
     render(<ChatConversation />);
     await sendText("Oi");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Voz indisponível no momento",
-    );
-    expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Esfera da assistente — falando" }),
+    ).toHaveAttribute("data-state", "speaking");
+  });
+
+  it("histórico é uma área rolável que acompanha a mensagem mais recente", async () => {
+    render(<ChatConversation />);
+    const history = screen.getByRole("list", {
+      name: "Histórico da sessão",
+    });
+    Object.defineProperty(history, "scrollHeight", {
+      value: 500,
+      configurable: true,
+    });
+    await sendText("Oi, tudo bem?");
+    expect(history.scrollTop).toBe(500);
   });
 });

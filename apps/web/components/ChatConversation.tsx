@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AudioOrb, { type OrbState } from "./AudioOrb";
+import {
+  createElementLevelSource,
+  createMicrophoneLevelSource,
+  type AudioLevelSource,
+} from "@/lib/audio-level";
 import {
   ApiError,
   sendChatMessage,
@@ -43,19 +49,42 @@ export default function ChatConversation() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const levelSourceRef = useRef<AudioLevelSource | null>(null);
+  const historyRef = useRef<HTMLOListElement | null>(null);
 
   const busy = status !== "idle";
+
+  /** Estado da esfera: segue o estado da conversa. */
+  const orbState: OrbState = status;
+
+  /** Nível de áudio atual, lido da fonte ativa (microfone ou reprodução). */
+  const getLevel = useCallback(
+    () => levelSourceRef.current?.getLevel() ?? 0,
+    [],
+  );
+
+  // Rolagem automática do histórico para a mensagem mais recente.
+  useEffect(() => {
+    const list = historyRef.current;
+    if (list !== null) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [messages]);
 
   async function playAudioBlob(blob: Blob): Promise<void> {
     const url = URL.createObjectURL(blob);
     try {
       const audio = new Audio(url);
+      // A esfera reage ao áudio real da reprodução.
+      levelSourceRef.current = createElementLevelSource(audio);
       const ended = new Promise<void>((resolve) => {
         audio.onended = () => resolve();
       });
       await audio.play();
       await ended;
     } finally {
+      levelSourceRef.current?.close();
+      levelSourceRef.current = null;
       URL.revokeObjectURL(url);
     }
   }
@@ -142,6 +171,8 @@ export default function ChatConversation() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       chunksRef.current = [];
+      // A esfera reage ao áudio real do microfone.
+      levelSourceRef.current = createMicrophoneLevelSource(stream);
       const recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (event: BlobEvent) => {
         if (event.data.size > 0) {
@@ -151,6 +182,8 @@ export default function ChatConversation() {
       recorder.onstop = () => {
         const audio = new Blob(chunksRef.current, { type: "audio/webm" });
         stream.getTracks().forEach((track) => track.stop());
+        levelSourceRef.current?.close();
+        levelSourceRef.current = null;
         void (async () => {
           setStatus("processing");
           try {
@@ -179,56 +212,64 @@ export default function ChatConversation() {
   }
 
   return (
-    <section aria-label="Conversa com a assistente">
+    <section
+      id="conversa"
+      aria-label="Conversa com a assistente"
+      className="flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center gap-4 overflow-hidden"
+    >
+      <AudioOrb state={orbState} getLevel={getLevel} />
+
       {status !== "idle" && (
-        <p role="status" className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p role="status" className="text-sm text-cyan-200/80">
           {status === "speaking" && speechPart !== null
             ? `Falando (parte ${speechPart.current} de ${speechPart.total})…`
             : STATUS_LABEL[status]}
         </p>
       )}
       {latency !== null && status === "speaking" && (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{latency}</p>
+        <p className="text-sm tabular-nums text-slate-400">{latency}</p>
       )}
 
-      <ol className="flex w-full max-w-2xl flex-col gap-3">
+      <ol
+        ref={historyRef}
+        aria-label="Histórico da sessão"
+        className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto pr-1"
+      >
         {messages.map((message, index) => (
           <li
             key={`${message.role}-${index}`}
             className={
               message.role === "user"
-                ? "self-end rounded-lg bg-zinc-900 px-4 py-2 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900"
-                : "self-start rounded-lg bg-zinc-200 px-4 py-2 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                ? "self-end rounded-lg bg-cyan-400 px-4 py-2 text-slate-950"
+                : "self-start rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2 text-slate-100"
             }
           >
             {message.content}
           </li>
         ))}
         {messages.length === 0 && (
-          <li className="text-center text-zinc-500 dark:text-zinc-400">
+          <li className="text-center text-slate-400">
             Diga olá por texto ou voz para começar a conversa.
           </li>
         )}
       </ol>
 
       {error !== null && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-red-400">
           {error}
         </p>
       )}
       {voiceWarning !== null && (
-        <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">
+        <p role="alert" className="text-sm text-amber-400">
           {voiceWarning}
         </p>
       )}
       {rvcNotice !== null && (
-        <p className="text-sm text-amber-600 dark:text-amber-400">
-          {rvcNotice}
-        </p>
+        <p className="text-sm text-amber-400">{rvcNotice}</p>
       )}
 
       <form
-        className="flex w-full max-w-2xl gap-2"
+        className="flex w-full gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void sendMessage(input);
@@ -244,12 +285,13 @@ export default function ChatConversation() {
           onChange={(event) => setInput(event.target.value)}
           placeholder="Digite sua mensagem…"
           disabled={busy}
-          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          autoComplete="off"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-cyan-400/30 bg-slate-900 px-4 py-2 text-slate-100 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
         />
         <button
           type="submit"
           disabled={busy || input.trim().length === 0}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-zinc-50 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+          className="min-h-11 cursor-pointer touch-manipulation rounded-lg bg-cyan-400 px-4 py-2 font-medium text-slate-950 transition-colors hover:bg-cyan-300 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
         >
           Enviar
         </button>
@@ -257,7 +299,7 @@ export default function ChatConversation() {
           <button
             type="button"
             onClick={stopRecording}
-            className="rounded-lg bg-red-600 px-4 py-2 text-white"
+            className="min-h-11 cursor-pointer touch-manipulation rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
           >
             Parar gravação
           </button>
@@ -266,7 +308,7 @@ export default function ChatConversation() {
             type="button"
             onClick={() => void startRecording()}
             disabled={busy}
-            className="rounded-lg border border-zinc-300 px-4 py-2 disabled:opacity-50 dark:border-zinc-700"
+            className="min-h-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-4 py-2 text-cyan-100 transition-colors hover:bg-cyan-400/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
           >
             Gravar áudio
           </button>

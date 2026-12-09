@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: "Koinonia AI Assistant",
   description:
     "Assistente pessoal de inteligência artificial com voz personalizada.",
+  themeColor: "#05080f",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

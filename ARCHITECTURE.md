@@ -26,19 +26,29 @@ koinonia-ai-assistant/
 │   │   ├── AGENTS.md         # Regras do Next.js geradas pelo create-next-app
 │   │   ├── app/
 │   │   │   ├── favicon.ico
-│   │   │   ├── globals.css   # Tailwind CSS
+│   │   │   ├── globals.css   # Tailwind CSS + animações da esfera JARVIS
 │   │   │   ├── layout.tsx    # Layout raiz (pt-BR, metadados do projeto)
-│   │   │   ├── page.tsx      # Página inicial — renderiza ChatConversation
+│   │   │   ├── page.tsx      # Página inicial — console JARVIS
 │   │   │   └── page.test.tsx
 │   │   ├── components/
-│   │   │   ├── ChatConversation.tsx      # Conversa texto/voz, estados e erros
-│   │   │   └── ChatConversation.test.tsx
+│   │   │   ├── AudioOrb.tsx            # Esfera animada (reage ao áudio real)
+│   │   │   ├── AudioOrb.test.tsx
+│   │   │   ├── ChatConversation.tsx    # Conversa texto/voz, estados e erros
+│   │   │   ├── ChatConversation.test.tsx
+│   │   │   ├── FullscreenToggle.tsx    # Botão de modo tela cheia
+│   │   │   ├── FullscreenToggle.test.tsx
+│   │   │   ├── ProviderStatus.tsx      # Faixa de status do provedor de voz
+│   │   │   └── ProviderStatus.test.tsx
 │   │   ├── eslint.config.mjs
 │   │   ├── lib/
-│   │   │   ├── api.ts        # Cliente HTTP: /chat, /transcribe, /synthesize
+│   │   │   ├── api.ts        # Cliente HTTP: /chat, /transcribe, /synthesize, /health
 │   │   │   ├── api.test.ts
+│   │   │   ├── audio-level.ts      # Nível de áudio em tempo real (Web Audio)
+│   │   │   ├── audio-level.test.ts
 │   │   │   ├── config.ts     # Config pública validada com Zod
-│   │   │   └── config.test.ts
+│   │   │   ├── config.test.ts
+│   │   │   ├── sentences.ts  # Divisão da resposta em trechos por frase
+│   │   │   └── sentences.test.ts
 │   │   ├── next-env.d.ts   # Gerado pelo Next.js
 │   │   ├── next.config.ts
 │   │   ├── package.json
@@ -133,6 +143,17 @@ Implementado na change `rvc-provider-local` (investigação em `openspec/changes
 - `services/audio_format.py` — decodificação MP3 → WAV 16 kHz mono com o binário `ffmpeg` do sistema.
 - `services/audio_pipeline.py` — aplica o provedor ao áudio da síntese; sem provedor ou com falha, devolve o áudio original com status `disabled`/`unavailable`.
 - Sem modelo configurado, o backend sobe e `GET /health` mostra `rvc.available: false` com o motivo explícito. Modelos só por caminho (variáveis `RVC_MODEL_PATH`/`RVC_INDEX_PATH`), fora do repositório.
+
+## Interface JARVIS
+
+Implementada na change `jarvis-interface` (só frontend; o backend não muda):
+
+- `components/AudioOrb.tsx` — esfera animada do console: anéis concêntricos e núcleo ciano cuja escala e brilho seguem o nível de áudio real. O nível é lido por `requestAnimationFrame` e escrito direto no DOM (sem re-render por quadro); o mapeamento nível → estilo é a função pura `levelToOrbStyle`, testável sem animação. `role="img"` com `aria-label` do estado; `prefers-reduced-motion` desativa a animação.
+- `lib/audio-level.ts` — fontes de nível de áudio com Web Audio `AnalyserNode`: `createMicrophoneLevelSource(stream)` (microfone, sem ligação à saída) e `createElementLevelSource(element)` (reprodução, com o analisador ligado à saída para o áudio continuar audível). Nível = RMS 0–1 com média móvel exponencial e piso de silêncio. A criação é tolerante: sem Web Audio, a fonte devolve nível 0.
+- `components/ChatConversation.tsx` — integra a esfera (fonte do microfone enquanto grava, fonte do elemento de áudio enquanto reproduz), o histórico como área rolável dedicada com rolagem automática para a mensagem mais recente e o compositor. A reprodução segmentada, os indicadores de latência e o tratamento de erros não mudam.
+- `components/FullscreenToggle.tsx` — botão que alterna a Fullscreen API, com estado sincronizado pelo evento `fullscreenchange`.
+- `components/ProviderStatus.tsx` — mesmo comportamento (consulta ao `/health`, atualização manual), como faixa compacta no cabeçalho do console.
+- `app/page.tsx` — layout console: tema escuro fixo, coluna única mobile-first, `h-dvh`, safe-area no topo e embaixo, skip link para a conversa.
 
 ## Configuração e segurança
 
