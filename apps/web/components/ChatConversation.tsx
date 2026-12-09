@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AudioOrb, { type OrbState } from "./AudioOrb";
 import DemoScript from "./DemoScript";
+import TypingIndicator from "./TypingIndicator";
 import {
   createElementLevelSource,
   createMicrophoneLevelSource,
@@ -25,9 +26,12 @@ import { splitReplyIntoSegments } from "@/lib/sentences";
  * limpa). O texto da resposta é revelado por trecho, no momento em que
  * o áudio do trecho começa a tocar, para texto e voz chegarem juntos;
  * se a síntese ou a reprodução de um trecho falhar, o texto restante é
- * revelado mesmo assim, e a resposta escrita nunca se perde. Uma falha
- * em qualquer etapa exibe erro explícito e nunca apaga o histórico: a
- * mensagem do usuário permanece mesmo se o LLM falhar.
+ * revelado mesmo assim, e a resposta escrita nunca se perde. Enquanto
+ * a resposta ainda não começou a ser revelada, uma bolha com três
+ * pontinhos animados mostra que a assistente está pensando — do envio
+ * da mensagem (texto ou voz) até o primeiro trecho começar a tocar.
+ * Uma falha em qualquer etapa exibe erro explícito e nunca apaga o
+ * histórico: a mensagem do usuário permanece mesmo se o LLM falhar.
  *
  * Em modo de gravação (change reels-recording, prop `recording`), o
  * painel de demonstração aparece acima do compositor: clicar numa
@@ -60,6 +64,10 @@ export default function ChatConversation({
     current: number;
     total: number;
   } | null>(null);
+  // A resposta ainda não começou a ser revelada: os pontinhos de
+  // espera ficam visíveis. Some no primeiro trecho revelado (ou no
+  // erro, quando a resposta não vem).
+  const [waitingForReply, setWaitingForReply] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -77,13 +85,14 @@ export default function ChatConversation({
     [],
   );
 
-  // Rolagem automática do histórico para a mensagem mais recente.
+  // Rolagem automática do histórico para a mensagem mais recente (e
+  // para o indicador de espera, quando ele aparece).
   useEffect(() => {
     const list = historyRef.current;
     if (list !== null) {
       list.scrollTop = list.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, waitingForReply]);
 
   async function playAudioBlob(
     blob: Blob,
@@ -123,6 +132,7 @@ export default function ChatConversation({
   ): Promise<void> {
     const segments = splitReplyIntoSegments(reply);
     if (segments.length === 0) {
+      setWaitingForReply(false);
       setMessages([
         ...history,
         userMessage,
@@ -133,6 +143,8 @@ export default function ChatConversation({
     setStatus("speaking");
     let revealedSegments = 0;
     const revealSegment = (segment: string) => {
+      // O primeiro trecho começou a tocar: a espera acabou.
+      setWaitingForReply(false);
       setMessages((previous) => {
         const last = previous[previous.length - 1];
         if (last !== undefined && last.role === "assistant") {
@@ -197,6 +209,7 @@ export default function ChatConversation({
     setRvcNotice(null);
     setLatency(null);
     setStatus("processing");
+    setWaitingForReply(true);
     try {
       const reply = await sendChatMessage(history, trimmed);
       // A resposta NÃO aparece inteira de uma vez: cada trecho é
@@ -208,6 +221,7 @@ export default function ChatConversation({
           ? err.message
           : "Não foi possível conversar com a assistente. Tente novamente.";
       setError(detail);
+      setWaitingForReply(false);
       setStatus("idle");
     }
   }
@@ -240,6 +254,7 @@ export default function ChatConversation({
         levelSourceRef.current = null;
         void (async () => {
           setStatus("processing");
+          setWaitingForReply(true);
           try {
             const text = await transcribeAudio(audio);
             await sendMessage(text);
@@ -249,6 +264,7 @@ export default function ChatConversation({
                 ? err.message
                 : "Não foi possível transcrever o áudio. Tente novamente.";
             setError(detail);
+            setWaitingForReply(false);
             setStatus("idle");
           }
         })();
@@ -310,6 +326,11 @@ export default function ChatConversation({
         {messages.length === 0 && (
           <li className="text-center text-slate-400">
             Diga olá por texto ou voz para começar a conversa.
+          </li>
+        )}
+        {waitingForReply && (
+          <li>
+            <TypingIndicator />
           </li>
         )}
       </ol>

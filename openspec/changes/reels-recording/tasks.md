@@ -22,9 +22,13 @@
   - Layout: achado e corrigido — em modo de gravação numa tela de 360 px, o cabeçalho (título + indicador + botão "Parar gravação") ficaria apertado demais e poderia estourar a largura; o cabeçalho ganhou `flex-wrap`, que não muda o desktop (tudo cabe numa linha) e quebra os controles para a linha de baixo em telas estreitas. O painel de demonstração usa `flex-wrap` nos botões; o enquadramento 9:16 é `max-w-[calc(100dvh_*_9_/_16)]`, que em telas estreitas é maior que a largura disponível, então o console ocupa a largura toda sem rolagem horizontal. Classe confirmada no CSS gerado pelo build (`max-width: 56.25dvh`).
   - Não verificável nesta VM (fica para 2.1): aparência real em 360 px, comportamento com leitor de tela e o modo de gravação no celular em vertical.
 
+- [x] 1.9 Criar `apps/web/components/TypingIndicator.tsx`: bolha da assistente com três pontinhos animados (CSS `typing-bounce` em `apps/web/app/globals.css`, com `prefers-reduced-motion` desativando a animação e deixando os pontos estáticos); atualizar `apps/web/components/ChatConversation.tsx` para exibir o indicador desde o envio da mensagem (texto ou voz) até o início da revelação do primeiro trecho, sumindo quando a resposta começa a aparecer; e testes em `apps/web/components/TypingIndicator.test.tsx` (3 pontos, `aria-hidden`) e `apps/web/components/ChatConversation.test.tsx` (indicador aparece durante a espera do `/chat`, continua visível durante a síntese do primeiro trecho, aparece no fluxo de voz durante a transcrição, some quando a resposta começa, não aparece durante a gravação)
+
+  Adição durante a implementação, por sugestão do Wesley em 2026-12-09 ("Não era legal aparecer algo mais ou menos como esses tres pontinhos animados enquanto o user aguarda a resposta da IA?", referenciando o indicador do Gemini), aprovada por ele ("Pode adicionar os pontinhos"). Acessibilidade: o indicador é `aria-hidden` porque a espera já é anunciada pela linha de estado (`role="status"`, "Processando…") — um segundo anúncio ao vivo duplicaria a informação; os pontos são puramente visuais.
+
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
-- [ ] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: ativar o modo de gravação (a tela entra em tela cheia, a faixa de status, o rodapé e o botão de tela cheia somem, o indicador "Gravando" aparece e o console fica enquadrado em 9:16); clicar numa sugestão do painel de demonstração (a mensagem é enviada e a assistente responde com voz e texto sincronizados); sair da tela cheia pelo Esc (o modo de gravação continua ativo) e desativar a gravação pelo botão (a tela volta ao normal e sai da tela cheia); conferir a interface no celular em formato vertical (console enquadrado, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
+- [ ] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: ativar o modo de gravação (a tela entra em tela cheia, a faixa de status, o rodapé e o botão de tela cheia somem, o indicador "Gravando" aparece e o console fica enquadrado em 9:16); clicar numa sugestão do painel de demonstração (a mensagem é enviada e a assistente responde com voz e texto sincronizados); verificar o indicador de espera — a bolha com os três pontinhos animados aparece enquanto a assistente pensa (texto e voz) e some quando a resposta começa a aparecer; sair da tela cheia pelo Esc (o modo de gravação continua ativo) e desativar a gravação pelo botão (a tela volta ao normal e sai da tela cheia); conferir a interface no celular em formato vertical (console enquadrado, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
 
 ## 3. Documentação e verificação final
 
@@ -37,6 +41,13 @@
 - Frontend (Vitest): **80 passed** em 13 arquivos (62 da baseline + 18 novos: helper de tela cheia 4, roteiro de demonstração 2, botão de gravação 3, painel de demonstração 3, conversa 3, página 3).
 - `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
 - Ajustes durante a implementação: o teste de envio de sugestão precisou olhar só o histórico (o texto da fala aparece também no botão de sugestão); o `format:check` exigiu ajuste de formatação em 2 arquivos de teste; a auditoria de acessibilidade (tarefa 1.8) adicionou `flex-wrap` ao cabeçalho para telas de 360 px em modo de gravação; a classe de enquadramento 9:16 foi confirmada no CSS gerado pelo build (`max-width: 56.25dvh`).
+
+## Verificação local da adição do indicador de espera (2026-12-09, tarefa 1.9)
+
+- Backend (Pytest): **92 passed** (sem mudanças no backend).
+- Frontend (Vitest): **85 passed** em 14 arquivos (80 da baseline + 5 novos: indicador 2, conversa 3 — aparece durante a espera do `/chat`, continua visível durante a síntese do primeiro trecho, aparece no fluxo de voz durante a transcrição).
+- `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
+- Ajustes durante a implementação: o `format:check` exigiu ajuste de formatação em `ChatConversation.test.tsx`; a animação dos pontos é só CSS (`typing-bounce` em `globals.css`, desativada sob `prefers-reduced-motion`), então não há teste de animação em jsdom — a regra de movimento reduzido é verificada por inspeção do CSS.
 
 ## Workflow follow-up
 

@@ -126,6 +126,107 @@ describe("ChatConversation", () => {
     expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument();
   });
 
+  it("exibe o indicador de espera enquanto aguarda a resposta e some quando ela começa", async () => {
+    let resolveChat: (response: Response) => void = () => {};
+    const chatPending = new Promise<Response>((resolve) => {
+      resolveChat = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/chat")) {
+          return chatPending;
+        }
+        if (String(url).endsWith("/synthesize")) {
+          return jsonResponse({}, 200);
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    fireEvent.change(screen.getByLabelText("Mensagem"), {
+      target: { value: "Oi, tudo bem?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    // Enquanto o /chat não responde, os pontinhos aparecem.
+    expect(await screen.findByTestId("typing-indicator")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Processando…");
+    act(() => {
+      resolveChat(jsonResponse({ reply: "Olá! Tudo bem?" }));
+    });
+    // Quando o áudio do primeiro trecho começa, o texto é revelado e
+    // os pontinhos somem.
+    await screen.findByText("Olá! Tudo bem?");
+    expect(screen.queryByTestId("typing-indicator")).not.toBeInTheDocument();
+  });
+
+  it("mantém o indicador visível durante a síntese do primeiro trecho", async () => {
+    let resolveSynthesize: (response: Response) => void = () => {};
+    const synthesizePending = new Promise<Response>((resolve) => {
+      resolveSynthesize = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/chat")) {
+          return jsonResponse({ reply: "Olá! Tudo bem?" });
+        }
+        if (String(url).endsWith("/synthesize")) {
+          return synthesizePending;
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    fireEvent.change(screen.getByLabelText("Mensagem"), {
+      target: { value: "Oi, tudo bem?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    // O /chat já respondeu, mas a síntese do primeiro trecho ainda não:
+    // os pontinhos continuam visíveis até o áudio começar.
+    await waitFor(() =>
+      expect(screen.getByTestId("typing-indicator")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Olá! Tudo bem?")).not.toBeInTheDocument();
+    act(() => {
+      resolveSynthesize(jsonResponse({}, 200));
+    });
+    await screen.findByText("Olá! Tudo bem?");
+    expect(screen.queryByTestId("typing-indicator")).not.toBeInTheDocument();
+  });
+
+  it("exibe o indicador de espera no fluxo de voz, durante a transcrição", async () => {
+    let resolveTranscribe: (response: Response) => void = () => {};
+    const transcribePending = new Promise<Response>((resolve) => {
+      resolveTranscribe = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(
+      async (url: Parameters<typeof fetch>[0]) => {
+        if (String(url).endsWith("/transcribe")) {
+          return transcribePending;
+        }
+        if (String(url).endsWith("/chat")) {
+          return jsonResponse({ reply: "Olá! Tudo bem?" });
+        }
+        if (String(url).endsWith("/synthesize")) {
+          return jsonResponse({}, 200);
+        }
+        return jsonResponse({}, 200);
+      },
+    );
+    render(<ChatConversation />);
+    fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
+    // Durante a gravação, ainda não há espera pela resposta.
+    expect(screen.queryByTestId("typing-indicator")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
+    // Enquanto a transcrição não responde, os pontinhos aparecem.
+    expect(await screen.findByTestId("typing-indicator")).toBeInTheDocument();
+    act(() => {
+      resolveTranscribe(jsonResponse({ text: "oi, tudo bem" }));
+    });
+    await screen.findByText("Olá! Tudo bem?");
+    expect(screen.queryByTestId("typing-indicator")).not.toBeInTheDocument();
+  });
+
   it("envia o histórico da sessão como contexto na segunda mensagem", async () => {
     render(<ChatConversation />);
     await sendText("Meu nome é Wesley.");
