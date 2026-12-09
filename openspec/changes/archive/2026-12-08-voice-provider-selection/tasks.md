@@ -29,7 +29,7 @@
   - `GET /health`: `rvc.available: true` com `rvc.model` igual ao nome do modelo de exemplo.
   - Página inicial exibe o provedor e o modelo na tela de status.
   - Mensagem longa pela interface: o primeiro trecho da resposta começou a tocar antes da síntese completa, os indicadores de latência apareceram e o áudio concatenado soou correto.
-  - As durações/latências observadas não foram registradas.
+  - Durações medidas com `time curl` (texto "Olá, eu sou a Koinonia, sua assistente pessoal.", saída `/tmp/saida.wav`, HTTP 200, `x-koinonia-rvc: converted`, `audio/wav`, 294444 bytes nas duas chamadas): 1ª chamada total 7,36 s (`x-koinonia-rvc-segments: 1`, `x-koinonia-rvc-seconds: 6.27`) e 2ª chamada total 5,59 s (`x-koinonia-rvc-segments: 1`, `x-koinonia-rvc-seconds: 4.61`). O texto é curto, por isso só 1 segmento — o esperado.
 
 ## 4. Documentação e verificação final
 
