@@ -107,7 +107,23 @@ A página inicial é um console escuro estilo JARVIS (change `jarvis-interface`)
 - **Modo tela cheia:** botão no cabeçalho alterna a Fullscreen API do navegador (sair com Esc atualiza o botão). É a base para a gravação do Reels (o fluxo de gravação é a change `reels-recording`, posterior).
 - **Acessibilidade:** alvos de toque de no mínimo 44×44 px, foco visível, contraste de texto de no mínimo 4,5:1, rótulos em todos os controles, avisos com `aria-live`, esfera com descrição acessível do estado e skip link para a conversa.
 
-**Verificação pendente (tarefa 2.1):** a esfera reagindo ao áudio real e o modo tela cheia só podem ser verificados num navegador real com microfone — a VM não tem microfone nem navegador com áudio. Passos: após o `git pull`, subir backend e frontend, gravar pelo microfone e ouvir a resposta, e confirmar que a esfera pulsa com as duas vozes e fica estática no silêncio; entrar e sair da tela cheia pelo botão e pelo Esc; conferir o histórico numa conversa longa e a interface no celular (formato vertical, sem rolagem horizontal).
+**Verificação (tarefa 2.1, concluída em 2026-12-09 no navegador real):** faixa de status com provedor `rvc-local` e modelo `Eric_Cartman_PTBR` disponível; conversa por texto e por voz funcionando de ponta a ponta; histórico visível com rolagem; esfera reagindo ao áudio; sincronização texto/áudio com resposta longa (texto revelado frase a frase junto com a voz).
+
+## Benchmarks
+
+A validação dos tempos de conversão usa entradas variadas (change `benchmark-validation`), não só o mesmo áudio curto repetido. O ferramental é o script `apps/api/scripts/benchmark_synthesize.py` (somente biblioteca padrão — roda em qualquer Python 3, sem instalar nada) com o conjunto fixo de `apps/api/scripts/benchmark_texts.json`: 6 textos em português brasileiro, 2 curtos (1 frase), 2 médios (3 a 5 frases) e 2 longos (10 ou mais frases, multi-segmento), incluindo o texto de referência "Olá, eu sou a Koinonia, sua assistente pessoal.".
+
+O script mede, para cada texto, o tempo total de parede (inclui Edge TTS) e o tempo RVC (cabeçalho `X-Koinonia-RVC-Seconds`), mais a quantidade de segmentos, o status RVC e o tamanho do áudio — e grava tudo em `benchmark-results-<AAAAMMDD-HHMMSS>.json`, com um resumo impresso no terminal. O áudio não é salvo.
+
+**Procedimento de medição (no Fedora):** reiniciar o backend a partir de `apps/api` usando somente o `.env` (para que a primeira medição seja a fria) e rodar, com o backend já no ar:
+
+```bash
+python3 apps/api/scripts/benchmark_synthesize.py
+```
+
+A primeira medição da execução é a fria (primeira conversão após a subida — o modelo já é pré-carregado no lifespan); as demais são aquecidas. Anotar as condições da medição (modelo, `RVC_SEGMENT_SECONDS` vigente, carga em segundo plano se houver).
+
+**Números anteriores (referência, mesmo texto curto repetido):** benchmarks originais de Wesley, CPU Fedora 4 threads, áudio de ~5 s — primeira 18,34 s, média aquecida 5,40 s. Verificação 3.4 (total incluindo Edge TTS): 8,27 s / 5,87 s. Verificação 3.1: 64,75 s (anômala — edição de vídeo em segundo plano) / 5,76 s. `voice-provider-selection`: total 7,36 s (RVC 6,27 s) / total 5,59 s (RVC 4,61 s), sempre com 1 segmento. Os números do Colab (primeira 8,01 s; média aquecida 0,34 s, NVIDIA T4) são só referência histórica — o provedor Colab foi removido do desenvolvimento e não será validado.
 
 ## Endpoints
 

@@ -11,10 +11,12 @@
 
 ## 2. Implementação — ferramental de medição
 
-- [ ] 2.1 Criar `apps/api/scripts/benchmark_synthesize.py` (somente biblioteca padrão): ler o `GET /health` (registrar `rvc.provider` e `rvc.model`); para cada texto do conjunto, chamar o `POST /synthesize`, medir o tempo total de parede com `time.monotonic()`, ler os cabeçalhos `X-Koinonia-RVC`, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds`, registrar o tamanho do áudio e o status HTTP; a primeira medição da execução é fria (`cold: true`) e as demais aquecidas; gravar `benchmark-results-<AAAAMMDD-HHMMSS>.json` (ou o caminho de `--output`) com `started_at`, `base_url`, `provider`, `model`, `segment_seconds` e `measurements`; imprimir tabela-resumo no terminal; não salvar o áudio das respostas; argumentos: `--base-url` (padrão `http://127.0.0.1:8000`), `--texts` (padrão `benchmark_texts.json` ao lado do script), `--output`, `--segment-seconds` (padrão 10)
-- [ ] 2.2 Criar `apps/api/scripts/benchmark_texts.json` com 6 textos em português brasileiro, cada um com `id`, `label` e `text`: 2 curtos (1 frase — incluindo "Olá, eu sou a Koinonia, sua assistente pessoal."), 2 médios (3 a 5 frases, conteúdos diferentes) e 2 longos (10 ou mais frases, multi-segmento, conteúdos diferentes)
-- [ ] 2.3 Criar `apps/api/tests/test_benchmark.py`: carregar o script por caminho (importlib, sem empacotá-lo); testar com `urllib.request.urlopen` falso e relógio falso — medição do tempo total, leitura dos cabeçalhos RVC, rótulo frio/aquecida por ordem de execução, ausência de cabeçalhos quando não há conversão, gravação do JSON com todos os campos e resumo impresso; nenhum teste faz HTTP real nem chama OpenAI, Whisper, Edge TTS ou Applio
-- [ ] 2.4 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+- [x] 2.1 Criar `apps/api/scripts/benchmark_synthesize.py` (somente biblioteca padrão): ler o `GET /health` (registrar `rvc.provider` e `rvc.model`); para cada texto do conjunto, chamar o `POST /synthesize`, medir o tempo total de parede com `time.monotonic()`, ler os cabeçalhos `X-Koinonia-RVC`, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds`, registrar o tamanho do áudio e o status HTTP; a primeira medição da execução é fria (`cold: true`) e as demais aquecidas; gravar `benchmark-results-<AAAAMMDD-HHMMSS>.json` (ou o caminho de `--output`) com `started_at`, `base_url`, `provider`, `model`, `segment_seconds` e `measurements`; imprimir tabela-resumo no terminal; não salvar o áudio das respostas; argumentos: `--base-url` (padrão `http://127.0.0.1:8000`), `--texts` (padrão `benchmark_texts.json` ao lado do script), `--output`, `--segment-seconds` (padrão 10)
+- [x] 2.2 Criar `apps/api/scripts/benchmark_texts.json` com 6 textos em português brasileiro, cada um com `id`, `label` e `text`: 2 curtos (1 frase — incluindo "Olá, eu sou a Koinonia, sua assistente pessoal."), 2 médios (3 a 5 frases, conteúdos diferentes) e 2 longos (10 ou mais frases, multi-segmento, conteúdos diferentes)
+- [x] 2.3 Criar `apps/api/tests/test_benchmark.py`: carregar o script por caminho (importlib, sem empacotá-lo); testar com `urllib.request.urlopen` falso e relógio falso — medição do tempo total, leitura dos cabeçalhos RVC, rótulo frio/aquecida por ordem de execução, ausência de cabeçalhos quando não há conversão, gravação do JSON com todos os campos e resumo impresso; nenhum teste faz HTTP real nem chama OpenAI, Whisper, Edge TTS ou Applio
+- [x] 2.4 Executar a sequência completa de verificação (tipos, lint, format, testes de frontend e backend, build) e verificar que todos os comandos terminam com sucesso
+
+  Verificado em 2026-12-09 (VM): backend Pytest **92 passed** (82 + 10 novos); frontend Vitest **62 passed**; `typecheck` OK; `lint` OK; `format:check` OK; `build:web` OK.
 
 ## 3. Medição real no Fedora (Wesley)
 
@@ -22,7 +24,7 @@
 
 ## 4. Documentação
 
-- [ ] 4.1 Atualizar o `README.md` com o conjunto de entradas, o script e o procedimento de medição
+- [x] 4.1 Atualizar o `README.md` com o conjunto de entradas, o script e o procedimento de medição
 
 ## Workflow follow-up
 
