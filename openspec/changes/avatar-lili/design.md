@@ -1,0 +1,170 @@
+# Design — avatar-lili
+
+## Context
+
+Ver `proposal.md` — Why. Estado atual: `rvc-provider-colab` arquivada em 2026-12-09 (verificada no Colab real e no navegador, com o teste na interface confirmado por Wesley: "Testado. Tudo certo"); `reels-recording` implementada, aguardando verificação 2.1 em navegador real. A página inicial é o console JARVIS: título "Koinonia AI Assistant", faixa de status do provedor, esfera `AudioOrb` central reagindo ao áudio real, linha de estado e latência, histórico rolável, compositor, modo de gravação 9:16 com painel de demonstração. O `SYSTEM_PROMPT` padrão apresenta a assistente como "Koinonia, uma assistente pessoal de inteligência artificial da Koinonia Dev" (`apps/api/app/config.py`). As skills de design instaladas em `~/workspace/custom-skills/` (`ui-ux-pro-max`, `web-design-guidelines`, `frontend-design`) são lidas antes de desenhar, como nas changes de interface anteriores.
+
+### Referência visual (fotos da Lili, 2026-12-09)
+
+Três fotos compartilhadas por Wesley, em `workspace/user/media_library/image/`. Só o visível nas fotos é descrito aqui — nada além disso:
+
+- `20261030_194445.jpg`: corpo inteiro, à noite, ao lado de uma decoração luminosa grande (bengala vermelha e branca); jaqueta acolchoada marrom, calça preta, botas pretas; cabelo escuro cacheado solto; óculos de armação escura; sorrindo.
+- `20261014_121744.jpg`: retrato próximo, luz natural, cabelo escuro ondulado preso atrás, óculos de armação escura avermelhada, cardigã de tricô vinho estampado; sorrindo. **É a melhor referência para a geração**: rosto visível, enquadramento frontal, boa luz.
+- `20260830_215110.jpg`: corpo inteiro, à noite sob luzes de rua, blusa verde escura, lenço bege, jeans, botas pretas, bolsa xadrez; cabelo escuro cacheado; óculos; sorrindo.
+
+Traços comuns nas três fotos, relevantes para o avatar: **cabelo escuro cacheado/ondulado na altura dos ombros** e **óculos de armação escura**. As fotos mostram a Lili sorrindo; as ferramentas de geração pedem foto frontal, com boa luz e expressão neutra — o close-up é a melhor base disponível, mas pode ser preciso tirar uma selfie frontal neutra nova para a geração (tarefa 0.1). Óculos e cabelo cacheado são ajustados no passo de customização da ferramenta.
+
+### Pesquisa de opções (2026-12-09)
+
+Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a partir de fotos; a fidelidade só se confirma vendo o modelo gerado.
+
+**Geração do modelo 3D a partir de foto:**
+
+- **Avaturn** (avaturn.me): gera avatares humanos realistas a partir de uma selfie, com rig humanoide padrão e biblioteca de blendshapes ARKit (52 formas, incluindo visemas). Exporta `.glb`, `.fbx` e `.vrm`. Plano gratuito com criações e exportações; o plano Pro (US$ 800/mês) é para API, marca própria e uso comercial — fora do escopo deste projeto, que só precisa gerar um avatar e baixar o `.glb`. Documentação de integração para web/HTML e Three.js.
+- **Ready Player Me** (readyplayer.me): gera um avatar 3D a partir de uma selfie, com esqueleto padronizado e blendshapes compatíveis com ARKit para lip-sync e expressões. Exporta `.glb`. Gratuito para desenvolvedores, com integração por URL do modelo ou arquivo baixado. O visual é estilizado-realista — menos parecido com uma foto real que o Avaturn — e a customização (cabelo, óculos, roupa) é feita na ferramenta.
+- **Meshy** (meshy.ai, Image to 3D): reconstrói um modelo 3D a partir de uma imagem (`.png`/`.jpg`/`.jpeg`/`.webp`, até 20 MB), com topologia inteligente para web/tempo real, auto-rig e exportação `.glb`. Plano gratuito com 100 créditos/mês; uma geração custa cerca de 15–30 créditos. Multi-view (várias fotos do mesmo objeto) só em planos pagos. O modelo reproduz o que a foto mostra — costas e lados desconhecidos são inventados pela IA — e os blendshapes de boca do modelo exportado precisam ser validados. A documentação da comunidade indica conjunto ARKit-52 em cabeças de personagem do Meshy.
+
+**Renderização no navegador:**
+
+- **Three.js + `@react-three/fiber`**: o padrão para 3D no React. O `.glb` é carregado com `GLTFLoader` (via `@react-three/drei` ou direto) e renderizado num `<Canvas>`. Os blendshapes do modelo viram morph targets controláveis por quadro. **Atenção:** o projeto usa Next.js 16.5.1 e React 19.3.1, e o `apps/web/AGENTS.md` avisa que esta versão do Next.js tem breaking changes em relação ao conhecimento de treinamento — a implementação SHALL ler o guia em `node_modules/next/dist/docs/` antes de escrever código, e SHALL verificar a compatibilidade da linha v9 do `@react-three/fiber` com o React 19 na instalação.
+- **Sem dependência de animação nova além dessa**: o movimento é procedural (respiração, piscar, boca por nível de áudio), aplicado por `requestAnimationFrame` escrevendo nos morph targets — o mesmo padrão da esfera, que escreve no `style` sem re-render do React por quadro.
+
+**Lip-sync:**
+
+- **Por amplitude (MVP)**: o nível RMS do áudio (0–1), já medido por `lib/audio-level.ts` e já usado pela esfera, vira o peso do blendshape `jawOpen`. Simples, em tempo real, sem dependência nova, funciona trecho a trecho com a reprodução segmentada que já existe. Limitação honesta: a boca abre e fecha com o volume, mas não forma os fonemas da fala — parece que está falando, sem precisão de visemas.
+- **Por visemas com Rhubarb Lip Sync (evolução futura)**: o Rhubarb (open source) extrai fonemas do áudio e gera uma linha do tempo de visemas (formas A–H/X) com timestamps, que mapeiam para os blendshapes ARKit (`viseme_PP`, `viseme_aa`, `viseme_O` etc.). Existe port WebAssembly para o navegador (`lip-sync-engine`, npm), que roda a análise no cliente. A boca forma os fonemas de verdade, incluindo lábios fechados (M, B, P). Custos: análise por trecho antes ou durante a reprodução (dezenas a centenas de ms por trecho curto, a medir) e uma dependência WASM nova. **Risco aberto: o reconhecedor do Rhubarb foi feito para inglês; a precisão dos fonemas em pt-BR não está validada** — por isso fica fora do MVP, como evolução documentada.
+- **Talking head 2D (LivePortrait e similares)**: anima a foto em 2D com o áudio. Rejeitado: precisa de modelo pesado em GPU num servidor (não roda no navegador), gera vídeo por trecho (latência), e o pedido do Wesley é explicitamente 3D.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A página inicial mostra a Lili como avatar 3D no centro do console, no lugar da esfera, reagindo aos estados da conversa.
+- A boca do avatar se move com o áudio reproduzido, trecho a trecho, nos fluxos de texto e de voz.
+- O avatar respira, pisca e move levemente a cabeça quando visível; fica estático com `prefers-reduced-motion`.
+- Sem o arquivo do modelo, a interface volta para a esfera atual, sem erro e sem quebrar a conversa.
+- A persona exibida é "Lili AI" (título, saudação, textos); o projeto, os endpoints e o pipeline de voz não mudam.
+- As fotos da Lili e o modelo `.glb` nunca entram no repositório público.
+- Tudo o que já funciona continua funcionando, com os mesmos testes passando — e o modo de gravação do Reels continua enquadrando o console em 9:16, agora com o avatar no centro do quadro.
+
+**Non-Goals:**
+
+- Lip-sync preciso por visemas (Rhubarb) — evolução futura documentada, não entra no MVP.
+- Troca do modelo de voz RVC pela voz da Lili — trabalho futuro (treino), fora desta change; a voz continua a do modelo configurado.
+- Geração do avatar dentro do aplicativo (upload de foto, SDK do gerador) — a geração é um passo manual externo, feito por Wesley.
+- Novo modo de gravação ou mudança no fluxo do Reels — o avatar só ocupa o lugar da esfera no modo existente.
+- Streaming de áudio em tempo real (WebSocket ou SSE).
+- Tema claro alternativo para o console.
+
+## Decisions
+
+### 1. Avatar 3D GLB gerado por ferramenta externa, servido localmente
+
+**Decisão:** o modelo é um arquivo `.glb` gerado por Wesley numa ferramenta externa (Avaturn primeiro, Ready Player Me como alternativa — decisão da aprovação), baixado e colocado em `apps/web/public/avatar/lili.glb`. O frontend carrega o modelo por URL configurável (`NEXT_PUBLIC_AVATAR_MODEL_URL`, padrão `/avatar/lili.glb`). O `.gitignore` na raiz ganha `*.glb`, `*.gltf`, `*.fbx` e `*.vrm`, no mesmo padrão dos `*.pth`/`*.index`.
+
+**Racional:** gerar o avatar é um trabalho de ferramenta especializada (reconstrução facial, rig, blendshapes) que não cabe no repositório — o projeto só consome o arquivo final, como consome o `.pth`/`.index` do RVC. Servir o arquivo localmente mantém o aplicativo autocontido: depois da geração, nenhuma foto, modelo ou áudio sai do computador para exibir o avatar.
+
+**Alternativas consideradas:**
+- Gerar o avatar por SDK dentro do aplicativo (upload de foto no navegador) — rejeitado: exporia o fluxo de geração (e a foto) dentro do app e amarraria o projeto ao SDK de um fornecedor; a geração é um evento único, não um recurso do aplicativo.
+- Hospedar o `.glb` na URL do gerador (ex.: `models.readyplayer.me/...`) — rejeitado: dependeria do serviço externo toda vez que a página abre, e o avatar deixaria de funcionar sem internet ou se o link mudar.
+- Modelar o avatar à mão (Blender) — rejeitado: exige habilidade de modelagem 3D que o projeto não tem; a geração por foto é o caminho pedido por Wesley.
+
+### 2. Renderização com Three.js + react-three-fiber, no mesmo slot da esfera
+
+**Decisão:** novo componente `LiliAvatar` em `apps/web/components/LiliAvatar.tsx`, que renderiza o `.glb` num `<Canvas>` do `@react-three/fiber` dentro da mesma área que a esfera ocupa hoje (`h-60 w-60`, `sm:h-80 sm:w-80`), recebendo `state` (`idle` | `listening` | `processing` | `speaking`) e `getLevel: () => number` — a mesma interface que o `AudioOrb` recebe do `ChatConversation`. A animação é aplicada por `requestAnimationFrame`, escrevendo nos morph targets e na rotação da cabeça sem re-render do React por quadro. Dependências novas: `three` e `@react-three/fiber` (linha compatível com React 19); `@react-three/drei` só se a implementação precisar dos seus helpers.
+
+**Racional:** reutilizar o slot, os estados e a fonte de nível da esfera é o menor caminho que preserva tudo o que já foi verificado: o `ChatConversation` já orquestra microfone, reprodução segmentada e sincronização texto/áudio, e o avatar só consome os mesmos sinais. O padrão de animação fora do React é o mesmo da esfera, já testado.
+
+**Alternativas consideradas:**
+- Canvas 2D com a foto animada — rejeitado: não entrega o 3D pedido por Wesley.
+- `<model-viewer>` (web component do Google) — rejeitado: renderiza o modelo, mas o controle fino dos morph targets por quadro e a integração com o estado da conversa são mais simples com o fiber, que já é o padrão React do projeto.
+- Manter a esfera e colocar o avatar ao lado — rejeitado: dois centros visuais competem na tela e no quadro do Reels; o pedido é que a Lili *seja* a cara do assistente, não um enfeite a mais.
+
+### 3. Lip-sync por amplitude no MVP (boca segue o RMS)
+
+**Decisão:** novo módulo `apps/web/lib/avatar-motion.ts` com funções puras: `levelToJawOpen(level, reducedMotion)` (RMS 0–1 → peso do blendshape `jawOpen`, com suavização) e as funções de movimento idle. Enquanto o estado é `speaking`, o peso da boca segue o nível da fonte de áudio ativa (a mesma `createElementLevelSource` da reprodução); nos outros estados, a boca fica fechada. Se o modelo não tiver o blendshape `jawOpen` (ou equivalente documentado na implementação), a decisão é registrada e o fallback é a esfera — não se inventa boca por escala do modelo.
+
+**Racional:** o nível RMS já existe, já é medido em tempo real e já está ligado à reprodução por trecho — é o lip-sync mais simples que funciona com a arquitetura atual, sem análise de áudio nem dependência nova. A limitação (boca sem fonemas) é documentada na proposta e na spec, e o caminho de evolução (Rhubarb) está mapeado.
+
+**Alternativas consideradas:**
+- Visemas com Rhubarb WASM já no MVP — rejeitado: adiciona dependência, latência por trecho e a incógnita do pt-BR; o MVP precisa primeiro provar que o avatar renderiza e se move.
+- Boca por análise de frequência (vogais por FFT) — rejeitado: mais complexo que o RMS sem chegar perto da precisão de visemas; o meio-termo não vale o custo.
+
+### 4. Movimento idle procedural (respiração, piscar, cabeça)
+
+**Decisão:** enquanto visível, o avatar respira (movimento sutil e lento do tronco/cabeça), pisca periodicamente (blendshape de piscar, intervalo aleatório em torno de alguns segundos) e move levemente a cabeça. O piscar continua enquanto fala; a respiração e o movimento de cabeça continuam em todos os estados. Nenhuma animação pré-gravada é exigida do modelo — o movimento é procedural, aplicado por código.
+
+**Racional:** o idle procedural funciona com qualquer modelo rigado com os blendshapes padrão, sem depender de clipes de animação que o gerador pode ou não exportar. É o mínimo para o avatar parecer vivo sem falar.
+
+**Alternativas consideradas:**
+- Clipe de animação idle exportado pelo gerador — rejeitado: depende do que cada ferramenta exporta; se o modelo não trouxer o clipe, o avatar ficaria parado.
+- Avatar totalmente estático fora da fala — rejeitado: um rosto parado no centro da tela parece quebrado, não "em espera".
+
+### 5. Fallback para a esfera quando o modelo falta ou falha
+
+**Decisão:** o `ChatConversation` renderiza o `LiliAvatar` quando o modelo está configurado e carrega; se o arquivo não existe, a URL falha ou o carregamento do GLB gera erro, renderiza o `AudioOrb` atual, com o mesmo comportamento de hoje (estados, nível, `aria-label`, `prefers-reduced-motion`). O fallback é silencioso: nenhum erro é exibido ao usuário e a conversa não é afetada. Em `jsdom` (testes), sem WebGL, o caminho do fallback é o que é exercitado.
+
+**Racional:** o modelo é um arquivo local fornecido manualmente — um clone novo não tem o arquivo. A interface não pode quebrar por isso; a esfera é o comportamento verificado que já existe, e mantê-la como fallback preserva o aplicativo funcionando em qualquer máquina.
+
+**Alternativas consideradas:**
+- Erro visível pedindo o modelo — rejeitado: transformaria um arquivo opcional num bloqueio da conversa.
+- Placeholder estático (foto ou silhueta) — rejeitado: a esfera já é o placeholder animado e verificado do projeto.
+
+### 6. Renome da persona para Lili AI, sem tocar no projeto nem na API
+
+**Decisão:** trocar o nome exibido da persona em: título da página (`apps/web/app/layout.tsx`, `title: "Lili AI"`), título do console (`apps/web/app/page.tsx`, h1 "Lili AI"), padrão do `SYSTEM_PROMPT` (`apps/api/app/config.py`: "Você é a Lili, uma assistente pessoal de inteligência artificial da Koinonia Dev. Responda em português brasileiro, de forma clara, amigável e direta.") e o exemplo comentado em `apps/api/.env.example`. Revisar os demais textos da interface que nomeiam a persona (hoje só o título e a saudação nomeiam; as mensagens de erro e os rótulos são genéricos e não mudam). Documentação: README (seção da interface e do system prompt), ARCHITECTURE (onde descreve a interface) e `openspec/project.md` (nota de que a persona é "Lili AI" e o projeto continua "Koinonia AI Assistant").
+
+**Não muda:** nome do repo e do projeto (`koinonia-ai-assistant`, título do README, `service` do `/health`); endpoints (`/chat`, `/transcribe`, `/synthesize`, `/health`); cabeçalhos `X-Koinonia-RVC*`; pipeline de voz (Edge TTS, provedores RVC, modelo configurado); `apps/api/scripts/benchmark_texts.json` — os textos de benchmark são fixture de medição de tempo, e trocar o texto de saudação ("Olá, eu sou a Koinonia, sua assistente pessoal.") quebraria a comparabilidade com os benchmarks já medidos (local e Colab); os "Koinonia Dev" nos demais textos são a empresa, não a persona.
+
+**Racional:** a persona é apresentação; o projeto é o repositório e o serviço. Separar os dois evita renomear o que é contrato (endpoints, cabeçalhos, `service`) e o que é medição (benchmarks), e deixa claro que a voz da Lili (modelo RVC) é outro trabalho.
+
+**Alternativas consideradas:**
+- Renomear o repo e o projeto para "lili-ai" — rejeitado: o projeto é da Koinonia Dev e o Reels é sobre ela; o pedido do Wesley é renomear a assistente, não o projeto.
+- Trocar os textos de benchmark junto — rejeitado: quebraria a comparabilidade das medições já registradas (ver decisão 6).
+- Manter "Koinonia" na saudação do system prompt — rejeitado: a assistente se apresentaria com o nome errado.
+
+### 7. Privacidade por desenho: fotos e modelo fora do repositório
+
+**Decisão:** as fotos da Lili nunca entram na árvore do repositório (nem em `public/`, nem em `assets/`, nem como fixture de teste). O modelo `.glb` vive em `apps/web/public/avatar/lili.glb`, servido pelo Next.js, com o `.gitignore` na raiz ganhando `*.glb`, `*.gltf`, `*.fbx` e `*.vrm` — o mesmo padrão dos `*.pth` e `*.index`. O caminho do modelo é configurável por `NEXT_PUBLIC_AVATAR_MODEL_URL` (padrão `/avatar/lili.glb`); a variável é só um caminho, não um segredo. A geração do avatar envia uma foto ao serviço escolhido **uma única vez**, fora do aplicativo — a proposta registra isso e a aprovação do Wesley cobre esse envio.
+
+**Racional:** o `.gitignore` é a barreira que impede o acidente — um `git add .` não pode levar o modelo nem as fotos. O padrão já existe no projeto para os modelos de voz; estendê-lo ao avatar mantém uma única regra: nada que identifique a Lili é versionado.
+
+**Alternativas consideradas:**
+- Guardar o modelo fora de `public/` e servir pelo backend — rejeitado: o backend não serve arquivos estáticos e o avatar é um asset do frontend; servir pelo backend criaria um endpoint novo sem necessidade.
+- Versionar o modelo com Git LFS — rejeitado: o repositório é público; LFS não resolve a privacidade, só o tamanho.
+
+### 8. Acessibilidade no mesmo padrão da esfera
+
+**Decisão:** o container do avatar tem `role="img"` e `aria-label` do estado ("Avatar da Lili — ouvindo" etc.), como a esfera; o `<canvas>` é `aria-hidden` e não recebe foco; o estado continua sendo anunciado pela linha de texto (`role="status"`, "Ouvindo… / Processando… / Falando…"), nunca só pela animação ou pela cor. Com `prefers-reduced-motion`, o avatar renderiza estático (pose neutra, boca fechada, sem idle e sem lip-sync) e a conversa funciona igual. Os alvos de toque, o foco visível e o contraste do console não mudam — o avatar não é um controle.
+
+**Racional:** segue as decisões 7 e a auditoria da `jarvis-interface`; o avatar é apresentação, e a informação de estado já existe em texto.
+
+**Alternativas consideradas:**
+- Anunciar o estado da boca por `aria-live` — rejeitado: a boca muda a cada quadro; anunciar isso seria ruído para o leitor de tela.
+
+### 9. Testes com mocks, sem WebGL nem navegador real
+
+**Decisão:** `lib/avatar-motion.ts` — testes das funções puras (nível 0 → boca fechada, nível 1 → boca aberta no máximo, valores fora do intervalo clampados, movimento reduzido → boca fechada e idle parado). `LiliAvatar` — testes com o `<Canvas>` e o carregador de GLB falsos: fallback para a esfera quando o modelo falha, `aria-label` por estado, `prefers-reduced-motion` estático. `ChatConversation` — os testes existentes continuam passando (a esfera é o fallback exercitado em `jsdom`); testes novos verificam que o avatar é renderizado quando o modelo carrega e que a esfera aparece quando ele falha. A renderização real do modelo, o lip-sync com áudio de verdade e o movimento idle ficam para o navegador real (tarefa 4.1, feita por Wesley).
+
+**Racional:** segue o padrão de testes das changes anteriores e mantém a suíte executável nesta VM. `jsdom` não tem WebGL — testar a renderização real aqui seria fingir.
+
+## Risks / Trade-offs
+
+- **A semelhança do modelo gerado é incerta** → Mitigação: a aprovação escolhe a ferramenta (Avaturn primeiro, RPM como alternativa); a tarefa 0.1 prevê avaliar o modelo gerado antes de qualquer código e, se nenhum convencer, o plano B (opção E, foto animada) é registrado — a change não promete um rosto idêntico.
+- **As fotos disponíveis podem não bastar para a geração** → Mitigação: a tarefa 0.1 prevê tirar uma selfie frontal neutra, com boa luz, se o close-up não gerar um resultado aceitável; óculos e cabelo cacheado são ajustados na customização da ferramenta.
+- **O modelo pode não ter os blendshapes esperados (`jawOpen`, piscar)** → Mitigação: a tarefa 0.1 verifica os blendshapes do `.glb` exportado (na ferramenta ou num visualizador); se faltarem, a implementação registra e o fallback é a esfera — sem inventar boca.
+- **A foto é enviada ao serviço de geração uma única vez** → Mitigação: registrado na proposta e na spec de segurança; a aprovação do Wesley cobre esse envio; depois da geração, nada mais sai do computador.
+- **O lip-sync por amplitude não forma fonemas** → Mitigação: documentado como limitação do MVP; a evolução por visemas (Rhubarb) está mapeada, com o risco do pt-BR registrado.
+- **Novas dependências 3D (`three`, `@react-three/fiber`)** → Mitigação: são as bibliotecas padrão para 3D em React; o tamanho do bundle e o tempo de carregamento do modelo são medidos na implementação e registrados (tarefa 1.8); o fallback garante que a página abre mesmo sem o modelo.
+- **Next.js 16.5.1 com breaking changes** → Mitigação: a implementação SHALL ler o guia em `node_modules/next/dist/docs/` antes de escrever código (regra do `apps/web/AGENTS.md`) e verificar a compatibilidade do `@react-three/fiber` com o React 19.
+- **O avatar só pode ser validado com o modelo real num navegador real** → Mitigação: as funções de movimento são puras e testadas; a tarefa 4.1 no navegador real é o critério de aceitação; sem ela, a change não é arquivada.
+
+## Migration Plan
+
+Não há migração de dados. Rollback é reverter os commits desta change: a interface volta à esfera e ao nome "Koinonia AI Assistant", e o `.glb` local (nunca versionado) simplesmente deixa de ser usado. O `SYSTEM_PROMPT` volta ao padrão anterior.
+
+## Open Questions
+
+- **Decisão da aprovação (Wesley): qual ferramenta gera o modelo primeiro — Avaturn (recomendado, mais realista) ou Ready Player Me (mais rápido e mais estilizado)?** E a confirmação de que o envio único de uma foto ao serviço escolhido é aceitável.
+- **Evolução futura (não bloqueia o MVP): o lip-sync por visemas (Rhubarb) funciona bem em pt-BR?** A validar quando a evolução for proposta — o reconhecedor foi feito para inglês.
+- Nenhuma outra. O comportamento da conversa, dos endpoints e dos provedores de voz foi verificado nas changes anteriores; a re-verificação do console, do histórico e do modo de gravação com o avatar é a tarefa 4.1.

@@ -54,6 +54,12 @@ Modo de gravação para o Reels da Koinonia Dev: tela cheia, enquadramento e flu
 
 Depende de: `jarvis-interface`, `benchmark-validation`.
 
+## 8. `avatar-lili` — proposta em elaboração em 2026-12-09
+
+A esposa de Wesley, a **Lili**, como a cara do assistente: avatar 3D dela no centro do console (no lugar da esfera JARVIS), com movimento idle e boca sincronizada com o áudio reproduzido (lip-sync por amplitude no MVP), e renome da persona para **Lili AI**. O modelo 3D (`.glb`) é gerado por Wesley numa ferramenta externa (Avaturn ou Ready Player Me) a partir de foto, servido localmente e nunca versionado — como o `.pth`/`.index` do RVC. O projeto e o repositório continuam `koinonia-ai-assistant`; só a persona muda. A proposta precisa da aprovação do Wesley antes de qualquer implementação (a decisão principal é a ferramenta que gera o modelo). O lip-sync preciso por visemas (Rhubarb) fica como evolução futura, fora do MVP; a troca do modelo de voz RVC pela voz da Lili é trabalho futuro (treino).
+
+Depende de: `jarvis-interface`, `reels-recording`.
+
 ## Trabalho futuro identificado na verificação de `rvc-provider-local` (2026-12-08)
 
 > Lacunas encontradas ao verificar a change no Fedora. Nenhuma delas foi corrigida — cada uma SHALL virar uma change OpenSpec própria, com proposal, specs, design e tasks, e só será implementada após aprovação.
