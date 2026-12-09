@@ -22,6 +22,8 @@
   - Exceção consciente: o brilho da esfera é animado via `box-shadow` (não só `transform`/`opacity`), num único elemento e sem impacto em layout — documentado aqui em vez de escondido.
   - Não verificável nesta VM (fica para 2.1): aparência real em 360 px, comportamento com leitor de tela e a esfera com áudio real.
 
+- [x] 1.8 Correção de CORS no backend (bug encontrado na verificação 2.1, 2026-12-09): o backend FastAPI não tinha `CORSMiddleware`, então o navegador bloqueava as respostas — o log do uvicorn no Fedora mostrava `GET /health 200 OK`, mas a interface exibia "Backend indisponível: Não foi possível consultar o backend". Adicionado `CORSMiddleware` em `apps/api/app/main.py` liberando só as origens locais do frontend (`http://localhost:3000` e `http://127.0.0.1:3000`), métodos GET/POST/OPTIONS, cabeçalho `Content-Type` e expondo `X-Koinonia-RVC`, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds` (sem eles o navegador não lê os cabeçalhos da síntese); testes em `apps/api/tests/test_cors.py` (preflight, GET com origem permitida, exposição dos cabeçalhos RVC e origem não listada sem `allow-origin`)
+
 ## 2. Verificação de ponta a ponta no navegador real (Wesley)
 
 - [ ] 2.1 Após o `git pull`, subir backend e frontend e verificar num navegador real com microfone: a esfera pulsa com a voz do microfone enquanto grava e com a voz da assistente enquanto fala, e fica estática no silêncio; entrar e sair da tela cheia pelo botão e pelo Esc; conferir o histórico rolando até a mensagem mais recente numa conversa longa; conferir a interface no celular (formato vertical, sem rolagem horizontal, botões com tamanho de toque adequado); registrar o que foi observado, sem inventar valores
@@ -37,6 +39,13 @@
 - Frontend (Vitest): **60 passed** em 9 arquivos (32 da baseline + 28 novos: nível de áudio 11, esfera 10, tela cheia 3, conversa 3, página 1).
 - `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
 - Ajustes durante a implementação: o `boxShadow` normalizado pelo jsdom exigiu asserções por conteúdo em vez de string exata no teste da esfera; a auditoria de acessibilidade (tarefa 1.7) corrigiu o contraste do rodapé (`slate-500` → `slate-400`), adicionou skip link, `cursor-pointer`/`touch-manipulation` nos botões, safe-area no topo do console e `theme-color` no layout.
+
+## Correção de CORS (2026-12-09, tarefa 1.8)
+
+- Backend (Pytest): **82 passed** (78 + 4 novos de CORS em `test_cors.py`).
+- Frontend (Vitest): **60 passed** em 9 arquivos (sem mudanças no frontend).
+- `typecheck`: OK · `lint`: OK · `format:check`: OK · `build:web`: OK.
+- Causa: o backend não tinha `CORSMiddleware`; o navegador descartava as respostas mesmo com HTTP 200, e a interface mostrava "Backend indisponível" no Fedora. A correção libera só `http://localhost:3000` e `http://127.0.0.1:3000` e expõe os cabeçalhos `X-Koinonia-RVC-*`.
 
 ## Workflow follow-up
 

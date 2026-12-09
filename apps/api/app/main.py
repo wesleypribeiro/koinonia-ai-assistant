@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings  # noqa: F401 — a importação valida o ambiente
 from app.routers import chat, health, synthesize, transcribe
@@ -40,6 +41,24 @@ app = FastAPI(
     description="Backend do Koinonia AI Assistant.",
     version="0.1.0",
     lifespan=lifespan,
+)
+
+# CORS restrito ao frontend local (desenvolvimento). Sem ele, o
+# navegador descarta as respostas do backend mesmo com HTTP 200 — foi
+# o que aconteceu na verificação da `jarvis-interface`: o uvicorn
+# registrava `GET /health 200 OK`, mas a interface mostrava
+# "Backend indisponível". Os cabeçalhos `X-Koinonia-RVC-*` precisam
+# estar em `expose_headers` para o navegador poder lê-los.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+    expose_headers=[
+        "X-Koinonia-RVC",
+        "X-Koinonia-RVC-Segments",
+        "X-Koinonia-RVC-Seconds",
+    ],
 )
 
 app.include_router(health.router)
