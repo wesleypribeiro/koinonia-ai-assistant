@@ -1,0 +1,35 @@
+# Tasks — rvc-provider-colab
+
+> A aprovação desta proposta foi dispensada por Wesley em 2026-12-09 ("Pode implementar direto depois da proposta"). A proposta, o design, as tasks e os deltas de spec foram escritos antes do código de implementação, como exige o SDD, mas a implementação começa sem esperar aprovação.
+
+> Nenhuma tarefa automatiza a sessão do Colab, cria túnel, keep-alive ou retentativa para driblar restrições do serviço. Nenhuma tarefa chama o Colab de verdade nos testes — só na verificação 3.4, com a sessão do Wesley no ar.
+
+## 1. Contrato do endpoint e configuração
+
+- [ ] 1.1 Documentar o contrato do endpoint de inferência no Colab e os passos manuais do lado do notebook em `openspec/changes/rvc-provider-colab/COLAB_SETUP.md` (URL completa, método, corpo WAV, parâmetros por query, resposta WAV, token opcional, timeout), e verificar que o documento cita o contrato definido no `design.md` sem divergir dele
+- [ ] 1.2 Implementar a configuração do provedor Colab em `app/config.py` (`RVC_PROVIDER`, `RVC_COLAB_ENDPOINT_URL`, `RVC_COLAB_TOKEN`, `RVC_COLAB_TIMEOUT_SECONDS`, `RVC_COLAB_MODEL_NAME`), com validação que derruba o backend para valor inválido de `RVC_PROVIDER` ou timeout fora de 5 a 300, e verificar com testes que a falta da URL deixa o Colab indisponível sem derrubar o backend
+- [ ] 1.3 Atualizar `apps/api/.env.example` com as novas variáveis e seus padrões, e verificar que nenhum valor real está versionado
+
+## 2. Provedor Colab, fallback e saúde
+
+- [ ] 2.1 Implementar o `ColabRVCProvider` em `apps/api/app/services/voice_provider.py` atrás da interface `VoiceProvider`, com cliente HTTP só de biblioteca padrão, segmentação com `audio_segments` (mesmo limite `RVC_SEGMENT_SECONDS`), duração medida por segmento e memória de falha (após uma falha, o provedor fica indisponível até o reinício do backend), e verificar com testes com transporte HTTP falso, incluindo timeout e status não-2xx
+- [ ] 2.2 Adicionar a propriedade `model_name` à interface `VoiceProvider` (o local devolve o modelo carregado pelo motor; o Colab devolve `RVC_COLAB_MODEL_NAME`), e verificar com testes que o `GET /health` não acessa mais `provider.engine` diretamente
+- [ ] 2.3 Implementar o fallback automático no pipeline de áudio (`audio_pipeline.py`): tentar o principal e, em falha, o fallback uma vez na mesma requisição; sem os dois, devolver o áudio original com `unavailable` e motivo explícito, e verificar com testes que a conversa nunca quebra por falha de provedor
+- [ ] 2.4 Ligar os dois provedores no lifespan (`main.py`): construir principal e fallback, registrar os dois (`set_default_provider` / `set_fallback_provider`) e liberar ambos no desligamento, e verificar com testes que o backend sobe sem a URL do Colab (só com o local) e sem nenhum provedor
+- [ ] 2.5 Expor o provedor ativo e o motivo do fallback no `GET /health` (`rvc.provider` = provedor ativo, `rvc.model` = modelo ativo, novo campo `rvc.fallback_reason` só quando o fallback está ativo), e verificar com testes que a saúde reflete cada combinação (Colab ativo, fallback ativo, nenhum disponível)
+- [ ] 2.6 Exibir o motivo do fallback na faixa de status do frontend (`ProviderStatus`), sem mudança de layout, e verificar com testes que o texto do motivo aparece quando `fallback_reason` está presente e some quando está ausente
+- [ ] 2.7 Cobrir o provedor Colab, o fallback e a saúde com testes Pytest e Vitest com mocks do endpoint HTTP, sem exigir sessão do Colab, modelo real ou GPU, e verificar executando as duas suítes
+
+## 3. Verificação
+
+- [ ] 3.1 Atualizar o `README.md` com o provedor Colab (variáveis, fluxo manual da sessão, endpoint, fallback, rótulo experimental) e o `ARCHITECTURE.md` com os novos módulos e o fluxo de fallback, e verificar seguindo apenas os passos documentados
+- [ ] 3.2 Executar a sequência completa de verificação (tipos, lint, testes de frontend e backend) e verificar que todos os comandos terminam com sucesso
+- [ ] 3.3 Registrar as versões e os padrões usados (sem dependência nova; cliente HTTP só de biblioteca padrão) e verificar que os lockfiles e o `.env.example` estão atualizados
+- [ ] 3.4 Verificar de ponta a ponta com o Colab real do Wesley e medir com o ferramental de benchmark (`apps/api/scripts/benchmark_synthesize.py`, 6 textos fixos), registrando os números medidos sem inventar valores, com as condições do Colab (GPU efetiva, sessão, origem da URL, `RVC_SEGMENT_SECONDS` vigente)
+
+  Pendente — verificação pelo Wesley, com uma sessão do Colab viva e o notebook de inferência no ar. Sem ela, a change NÃO é arquivada.
+
+## Workflow follow-up
+
+- Arquivar a change após a revisão e a aprovação, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/`.
+- Verificar o resultado arquivado antes de iniciar a próxima change.

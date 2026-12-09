@@ -14,9 +14,11 @@ Depende de: `project-foundation`.
 
 Depende de: `project-foundation`, `voice-conversation-core`.
 
-## 3. `rvc-provider-colab` — REMOVIDO em 2026-12-08
+## 3. `rvc-provider-colab` — REINSTAURADO em 2026-12-09
 
-Removido do desenvolvimento por decisão de Wesley em 2026-12-08: o provedor local já foi verificado funcionando no Fedora, e o Colab era experimental, sem caminho de integração confirmado como compatível com os termos de utilização da plataforma. Esta change não será implementada.
+Removido do desenvolvimento por decisão de Wesley em 2026-12-08: o provedor local já foi verificado funcionando no Fedora, e o Colab era experimental, sem caminho de integração confirmado como compatível com os termos de utilização da plataforma.
+
+Reinstaurado por decisão de Wesley em 2026-12-09, como provedor **principal**, com o local como fallback automático: os números medidos mostram o Colab (T4) umas 16 vezes mais rápido que o CPU local na média aquecida (0,34 s contra 5,40 s, mesmo modelo, áudio de ~5 s), e os textos longos levam ~50 s no total com o provedor local. O provedor Colab permanece **experimental** até que seja validada uma forma de integração compatível com os termos de utilização da plataforma; não utilizar mecanismos para contornar restrições do serviço. Ver change `rvc-provider-colab` (proposta aprovada para implementação direta em 2026-12-09, sem dispensa da verificação real no Colab).
 
 ## 4. `voice-provider-selection`
 
@@ -39,6 +41,8 @@ Validação dos benchmarks existentes com entradas diferentes (não repetir o me
 Referência histórica, não meta — os números do Colab permanecem apenas como referência histórica e não serão validados, pois o provedor Colab foi removido do desenvolvimento em 2026-12-08:
 - Local: primeira 18,34 s; média aquecida 5,40 s (CPU, 4 threads, áudio de ~5 s).
 - Colab: primeira 8,01 s; média aquecida 0,34 s (NVIDIA T4, áudio de ~5 s).
+
+Atualização em 2026-12-09: o provedor Colab foi reinstaurado como principal (item 3); a validação dos números do Colab com os 6 textos fixos passa a ser feita na change `rvc-provider-colab`, com as condições da sessão registradas junto com os números.
 
 Depende de: `rvc-provider-local`.
 
