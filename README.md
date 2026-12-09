@@ -123,6 +123,19 @@ python3 apps/api/scripts/benchmark_synthesize.py
 
 A primeira medição da execução é a fria (primeira conversão após a subida — o modelo já é pré-carregado no lifespan); as demais são aquecidas. Anotar as condições da medição (modelo, `RVC_SEGMENT_SECONDS` vigente, carga em segundo plano se houver).
 
+**Medição com entradas variadas (2026-12-09, Fedora — tarefa 3.1):** modelo `Eric_Cartman_PTBR`, provedor `rvc-local`, segmentos de até 10 s (`RVC_SEGMENT_SECONDS=10`); tempos totais incluindo Edge TTS; arquivo `benchmark-results-20261209-114319.json` (gravado no Fedora). Todos `converted`.
+
+| id | fria | total (s) | RVC (s) | segmentos |
+| --- | --- | --- | --- | --- |
+| curto-saudacao | sim | 10,27 | 8,75 | 1 |
+| curto-pergunta | não | 6,98 | 5,79 | 1 |
+| medio-agenda | não | 23,63 | 20,31 | 2 |
+| medio-numeros | não | 32,82 | 26,05 | 3 |
+| longo-narracao | não | 53,22 | 45,40 | 5 |
+| longo-explicacao | não | 56,48 | 47,79 | 4 |
+
+O RVC domina o tempo total; textos longos levam ~50 s no total, mas a reprodução segmentada faz o primeiro trecho tocar antes da síntese completa.
+
 **Números anteriores (referência, mesmo texto curto repetido):** benchmarks originais de Wesley, CPU Fedora 4 threads, áudio de ~5 s — primeira 18,34 s, média aquecida 5,40 s. Verificação 3.4 (total incluindo Edge TTS): 8,27 s / 5,87 s. Verificação 3.1: 64,75 s (anômala — edição de vídeo em segundo plano) / 5,76 s. `voice-provider-selection`: total 7,36 s (RVC 6,27 s) / total 5,59 s (RVC 4,61 s), sempre com 1 segmento. Os números do Colab (primeira 8,01 s; média aquecida 0,34 s, NVIDIA T4) são só referência histórica — o provedor Colab foi removido do desenvolvimento e não será validado.
 
 ## Endpoints

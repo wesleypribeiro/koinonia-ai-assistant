@@ -20,7 +20,22 @@
 
 ## 3. Medição real no Fedora (Wesley)
 
-- [ ] 3.1 Após o `git pull` no Fedora: reiniciar o backend a partir de `apps/api` usando somente o `.env` (para que a primeira medição seja a fria), rodar o script com `python3 apps/api/scripts/benchmark_synthesize.py` (ou com o Python do env do Applio) e enviar o arquivo JSON gerado e o resumo impresso; registrar as condições da medição (modelo, `RVC_SEGMENT_SECONDS` vigente, carga em segundo plano se houver) e os números observados, sem inventar valores
+- [x] 3.1 Após o `git pull` no Fedora: reiniciar o backend a partir de `apps/api` usando somente o `.env` (para que a primeira medição seja a fria), rodar o script com `python3 apps/api/scripts/benchmark_synthesize.py` (ou com o Python do env do Applio) e enviar o arquivo JSON gerado e o resumo impresso; registrar as condições da medição (modelo, `RVC_SEGMENT_SECONDS` vigente, carga em segundo plano se houver) e os números observados, sem inventar valores
+
+## Medição 3.1 (2026-12-09, Fedora)
+
+Concluída por Wesley com o script `apps/api/scripts/benchmark_synthesize.py`, após reiniciar o backend a partir de `apps/api` usando somente o `.env`. Modelo `Eric_Cartman_PTBR`, provedor `rvc-local`, segmentos de até 10 s (`RVC_SEGMENT_SECONDS=10`); tempos totais incluindo Edge TTS. Arquivo `benchmark-results-20261209-114319.json` (gravado no Fedora). Todos `converted`.
+
+| id | fria | total (s) | RVC (s) | segmentos | status |
+| --- | --- | --- | --- | --- | --- |
+| curto-saudacao | sim | 10,27 | 8,75 | 1 | converted |
+| curto-pergunta | não | 6,98 | 5,79 | 1 | converted |
+| medio-agenda | não | 23,63 | 20,31 | 2 | converted |
+| medio-numeros | não | 32,82 | 26,05 | 3 | converted |
+| longo-narracao | não | 53,22 | 45,40 | 5 | converted |
+| longo-explicacao | não | 56,48 | 47,79 | 4 | converted |
+
+O RVC domina o tempo total; textos longos levam ~50 s no total, mas a reprodução segmentada faz o primeiro trecho tocar antes da síntese completa.
 
 ## 4. Documentação
 
