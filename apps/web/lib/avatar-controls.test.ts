@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   applyBlink,
   applyJaw,
-  computeWaistUpFraming,
+  computeBustFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -289,7 +289,7 @@ describe("frameAvatar", () => {
   });
 });
 
-describe("computeWaistUpFraming", () => {
+describe("computeBustFraming", () => {
   // Modelo padrão já enquadrado por `frameAvatar`: 1,7 de altura, base
   // em y = 0, envergadura 1,7 (braços em T).
   function standardBox(): THREE.Box3 {
@@ -299,22 +299,22 @@ describe("computeWaistUpFraming", () => {
     );
   }
 
-  it("mira o centro da região cintura–cabeça e aproxima a câmera", () => {
-    const framing = computeWaistUpFraming(standardBox(), 35);
+  it("mira o centro da região peito–cabeça e aproxima a câmera", () => {
+    const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     expect(framing.position.x).toBeCloseTo(0, 10);
-    expect(framing.position.y).toBeCloseTo(1.275, 10);
-    expect(framing.position.z).toBeCloseTo(1.48, 2);
+    expect(framing.position.y).toBeCloseTo(1.53, 10);
+    expect(framing.position.z).toBeCloseTo(0.67, 2);
     expect(framing.target.x).toBeCloseTo(0, 10);
-    expect(framing.target.y).toBeCloseTo(1.275, 10);
+    expect(framing.target.y).toBeCloseTo(1.53, 10);
     expect(framing.target.z).toBeCloseTo(0, 10);
   });
 
-  it("a janela vertical cobre do quadril ao topo da cabeça", () => {
-    const framing = computeWaistUpFraming(standardBox(), 35);
+  it("a janela vertical cobre do alto do peito ao topo da cabeça", () => {
+    const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
@@ -322,12 +322,29 @@ describe("computeWaistUpFraming", () => {
     const halfHeight =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(0.85);
+    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.36);
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.7);
   });
 
-  it("a janela horizontal é mais estreita que a envergadura do modelo", () => {
-    const framing = computeWaistUpFraming(standardBox(), 35);
+  it("a base da janela fica acima dos seios, mesmo no pico da respiração", () => {
+    const framing = computeBustFraming(standardBox(), 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    // A linha dos seios fica perto de 0,75×altura (1,275 no modelo
+    // padrão). A respiração do idle desloca o modelo ±0,03 na
+    // vertical: no pico, o fundo do quadro em coordenadas do modelo
+    // é o fundo visível menos 0,03 — e o corte precisa continuar
+    // acima dos seios.
+    const halfHeight =
+      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
+      (framing.position.z - framing.target.z);
+    expect(framing.target.y - halfHeight - 0.03).toBeGreaterThanOrEqual(1.275);
+  });
+
+  it("a janela horizontal corta os ombros e cabe a cabeça", () => {
+    const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
@@ -336,28 +353,28 @@ describe("computeWaistUpFraming", () => {
     const halfWidth =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    // A caixa é a de bind-pose (envergadura 1,7, braços em T), bem maior
-    // que a largura visível (~0,98). Os braços em si não ficam em T no
-    // quadro: `poseArmsDown` os baixa ao lado do corpo antes do
-    // enquadramento.
-    expect(halfWidth).toBeLessThan(0.85);
-    expect(halfWidth).toBeGreaterThan(0.22);
+    // Num plano de busto os ombros são cortados nas laterais
+    // (meia-envergadura dos ombros ~0,22) e a cabeça (~0,11 de
+    // meia-largura) cabe com folga no quadro.
+    expect(halfWidth).toBeLessThan(0.22);
+    expect(halfWidth).toBeGreaterThan(0.11);
   });
 
   it("a janela cobre o topo da cabeça no pico da respiração", () => {
-    const framing = computeWaistUpFraming(standardBox(), 35);
+    const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     // A respiração do idle desloca o modelo ±0,03 na vertical: no pico,
-    // o topo da cabeça chega a 1,73 e a cintura desce a 0,82 — a janela
-    // precisa cobrir os dois extremos sem cortar a cabeça.
+    // o topo da cabeça chega a 1,73 e, no vale, a base do peito desce
+    // a 1,33 — a janela precisa cobrir os dois extremos sem cortar a
+    // cabeça.
     const halfHeight =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.73);
-    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(0.82);
+    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.33);
   });
 
   it("acompanha o centro do modelo quando ele não está na origem", () => {
@@ -365,24 +382,24 @@ describe("computeWaistUpFraming", () => {
       new THREE.Vector3(-0.55, 0.2, -0.2),
       new THREE.Vector3(1.15, 1.9, 0.2),
     );
-    const framing = computeWaistUpFraming(box, 35);
+    const framing = computeBustFraming(box, 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     expect(framing.position.x).toBeCloseTo(0.3, 10);
     expect(framing.target.x).toBeCloseTo(0.3, 10);
-    expect(framing.target.y).toBeCloseTo(1.475, 10);
+    expect(framing.target.y).toBeCloseTo(1.73, 10);
   });
 
   it("retorna null para caixa vazia ou degenerada e FOV inválido", () => {
-    expect(computeWaistUpFraming(new THREE.Box3(), 35)).toBeNull();
+    expect(computeBustFraming(new THREE.Box3(), 35)).toBeNull();
     const flat = new THREE.Box3(
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(1, 0, 1),
     );
-    expect(computeWaistUpFraming(flat, 35)).toBeNull();
-    expect(computeWaistUpFraming(standardBox(), 0)).toBeNull();
+    expect(computeBustFraming(flat, 35)).toBeNull();
+    expect(computeBustFraming(standardBox(), 0)).toBeNull();
   });
 });
 

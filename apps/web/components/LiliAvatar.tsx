@@ -8,7 +8,7 @@ import {
   applyBlink,
   applyJaw,
   AVATAR_CAMERA_FOV,
-  computeWaistUpFraming,
+  computeBustFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -37,10 +37,10 @@ import type { OrbState } from "./AudioOrb";
  * nenhum dos dois). O movimento idle (respiração, piscar, cabeça) é
  * procedural. Com `prefers-reduced-motion`, o avatar fica estático.
  *
- * O enquadramento é da cintura para cima: a câmera mira o centro da
- * região cintura–cabeça e a distância sai da bounding box do modelo
- * (ver `computeWaistUpFraming`). Os braços são baixados ao lado do
- * corpo ao carregar o modelo (`poseArmsDown` gira os ombros pela
+ * O enquadramento é um plano de busto: a câmera mira o centro da
+ * região peito–cabeça (corte acima dos seios) e a distância sai da
+ * bounding box do modelo (ver `computeBustFraming`). Os braços são
+ * baixados ao lado do corpo ao carregar o modelo (`poseArmsDown` gira os ombros pela
  * direção real do braço no espaço do mundo, sem assumir os eixos
  * locais do rig), então no quadro aparece o torso com os braços ao
  * lado, como num retrato de meio corpo.
@@ -99,8 +99,8 @@ function AvatarScene({
   const headRef = useRef<THREE.Object3D | null>(null);
   const jawRef = useRef(0);
 
-  // Repousa os braços ao lado do corpo, enquadra o modelo (cintura
-  // para cima) e descobre os controles de animação, uma vez por modelo.
+  // Repousa os braços ao lado do corpo, enquadra o modelo (plano de
+  // busto) e descobre os controles de animação, uma vez por modelo.
   // A pose vem antes do enquadramento. A câmera é posicionada a partir
   // da bounding box real; sem enquadramento válido, fica a posição
   // padrão do `<Canvas>` e o modelo aparece inteiro.
@@ -122,7 +122,7 @@ function AvatarScene({
       },
     });
     frameAvatar(gltf.scene);
-    const framing = computeWaistUpFraming(
+    const framing = computeBustFraming(
       new THREE.Box3().setFromObject(gltf.scene),
       AVATAR_CAMERA_FOV,
     );
@@ -245,15 +245,15 @@ export default function LiliAvatar({
         <div aria-hidden="true" className="h-full w-full">
           {/*
             Posição padrão da câmera para o modelo padrão (altura 1,7,
-            base em y = 0): mira (0,85 + 1,7) / 2 = 1,275 e distância
-            0,4675 / tan(17,5°) ≈ 1,48 — os mesmos valores que
-            `computeWaistUpFraming` calcula da bounding box real assim
+            base em y = 0): mira (1,36 + 1,7) / 2 = 1,53 e distância
+            0,2125 / tan(17,5°) ≈ 0,67 — os mesmos valores que
+            `computeBustFraming` calcula da bounding box real assim
             que o modelo carrega (o efeito em `AvatarScene` recalcula).
           */}
           <Canvas
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: true }}
-            camera={{ position: [0, 1.275, 1.48], fov: AVATAR_CAMERA_FOV }}
+            camera={{ position: [0, 1.53, 0.67], fov: AVATAR_CAMERA_FOV }}
           >
             <AvatarScene
               gltf={model}

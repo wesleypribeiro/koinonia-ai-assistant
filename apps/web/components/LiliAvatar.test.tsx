@@ -80,7 +80,7 @@ describe("LiliAvatar", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("enquadra da cintura para cima ao carregar o modelo", async () => {
+  it("enquadra em plano de busto ao carregar o modelo", async () => {
     // Cena com a caixa do modelo padrão: 1,7 de altura, base em y = 0,
     // envergadura 1,7 (braços em T).
     const scene = new THREE.Group();
@@ -97,14 +97,14 @@ describe("LiliAvatar", () => {
     const positionArgs = mockCameraPositionSet.mock.calls[0];
     expect(positionArgs).toBeDefined();
     expect(positionArgs?.[0]).toBeCloseTo(0, 5);
-    expect(positionArgs?.[1]).toBeCloseTo(1.275, 3);
-    expect(positionArgs?.[2]).toBeCloseTo(1.48, 2);
+    expect(positionArgs?.[1]).toBeCloseTo(1.53, 3);
+    expect(positionArgs?.[2]).toBeCloseTo(0.67, 2);
     const lookAtArgs = mockCameraLookAt.mock.calls[0];
     expect(lookAtArgs).toBeDefined();
     // `lookAt` recebe o alvo como um único `Vector3`.
     const lookAtTarget = lookAtArgs?.[0] as THREE.Vector3 | undefined;
     expect(lookAtTarget?.x).toBeCloseTo(0, 5);
-    expect(lookAtTarget?.y).toBeCloseTo(1.275, 3);
+    expect(lookAtTarget?.y).toBeCloseTo(1.53, 3);
     expect(lookAtTarget?.z).toBeCloseTo(0, 5);
   });
 

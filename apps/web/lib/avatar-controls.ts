@@ -34,46 +34,51 @@ const TARGET_HEIGHT = 1.7;
 export const AVATAR_CAMERA_FOV = 35;
 
 /**
- * Fração da altura do modelo onde fica a linha do quadril: as
- * articulações do quadril ficam perto da metade da altura num
- * humanoide, então a janela do enquadramento começa na metade.
+ * Fração da altura do modelo onde fica a base do plano de busto: o
+ * corte fica logo acima dos seios, no alto do peito (a linha dos seios
+ * fica perto de 0,75×altura e a dos ombros perto de 0,85×altura) —
+ * então a janela vai daqui até o topo da cabeça.
  */
-const WAIST_FRACTION = 0.5;
+const BUST_FRACTION = 0.8;
 
 /**
- * Folga ao redor do enquadramento (a cabeça e o quadril não encostam
- * na borda do quadro): a meia-altura visível é a da janela
- * cintura–cabeça vezes esta margem. O valor mínimo é 1,07: a
- * respiração do idle desloca o modelo ±0,03 na vertical, e 0,03 /
- * 0,425 (meia-janela) ≈ 0,07 — com 1,10 sobra ~0,01 de folga no topo
- * mesmo no pico da respiração, e a janela continua cintura–cabeça
- * (não vira close de rosto). Com 1,10, a cintura–cabeça (0,85)
- * preenche ~91% da altura do quadro.
+ * Folga ao redor do enquadramento (a cabeça não encosta no topo do
+ * quadro e o corte fica acima dos seios): a meia-altura visível é a
+ * da janela peito–cabeça vezes esta margem. A janela é estreita
+ * (meia-janela 0,17), então a respiração do idle (±0,03 na vertical)
+ * pesa: o valor mínimo é 1,18 — (0,17 + 0,03) / 0,17 — para a cabeça
+ * não cortar no pico da respiração (topo 1,73); e o teto é ~1,32,
+ * acima do qual o fundo do quadro desce abaixo da linha dos seios
+ * (~1,275) no pico da respiração. Com 1,25 sobra ~0,01 de folga nas
+ * duas pontas, e o peito–cabeça (0,34) preenche 80% da altura do
+ * quadro — um plano de busto, com a cabeça ocupando ~54% do quadro.
  */
-const FRAME_MARGIN = 1.1;
+const FRAME_MARGIN = 1.25;
 
-export type WaistUpFraming = {
+export type BustFraming = {
   /** Posição da câmera, na frente do modelo e na altura da mira. */
   position: THREE.Vector3;
-  /** Ponto para onde a câmera olha: o centro da região cintura–cabeça. */
+  /** Ponto para onde a câmera olha: o centro da região peito–cabeça. */
   target: THREE.Vector3;
 };
 
 /**
- * Enquadramento cintura-para-cima a partir da bounding box do modelo
+ * Enquadramento em plano de busto a partir da bounding box do modelo
  * já enquadrado por `frameAvatar` (base em y = 0, altura ~1,7): a
- * janela vertical vai da linha do quadril até o topo da cabeça, com
- * folga; a distância da câmera sai dessa meia-altura e do FOV. A pose
- * dos braços não entra neste cálculo — `poseArmsDown` baixa os braços
- * antes do enquadramento, então no quadro os braços aparecem ao lado
- * do corpo, como num retrato de meio corpo. Retorna null quando a
- * caixa é vazia ou degenerada, ou o FOV é inválido, e a câmera não
- * deve ser tocada nesses casos.
+ * janela vertical vai do alto do peito (corte acima dos seios) até o
+ * topo da cabeça, com folga; a distância da câmera sai dessa
+ * meia-altura e do FOV. Os ombros são cortados nas laterais do quadro
+ * — esperado num plano de busto, não é defeito. A pose dos braços não
+ * entra neste cálculo — `poseArmsDown` baixa os braços antes do
+ * enquadramento, então no quadro os braços aparecem ao lado do corpo,
+ * cortados na base do quadro. Retorna null quando a caixa é vazia ou
+ * degenerada, ou o FOV é inválido, e a câmera não deve ser tocada
+ * nesses casos.
  */
-export function computeWaistUpFraming(
+export function computeBustFraming(
   box: THREE.Box3,
   fovDegrees: number,
-): WaistUpFraming | null {
+): BustFraming | null {
   const size = new THREE.Vector3();
   box.getSize(size);
   if (
@@ -87,7 +92,7 @@ export function computeWaistUpFraming(
   }
   const center = new THREE.Vector3();
   box.getCenter(center);
-  const bottomY = box.min.y + WAIST_FRACTION * size.y;
+  const bottomY = box.min.y + BUST_FRACTION * size.y;
   const topY = box.max.y;
   const aimY = (bottomY + topY) / 2;
   const halfHeight = ((topY - bottomY) / 2) * FRAME_MARGIN;
