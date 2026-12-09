@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBlink,
   applyJaw,
+  computeWaistUpFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -140,6 +141,86 @@ describe("frameAvatar", () => {
     frameAvatar(scene);
     expect(scene.scale.x).toBe(1);
     expect(scene.position.y).toBe(0);
+  });
+});
+
+describe("computeWaistUpFraming", () => {
+  // Modelo padrão já enquadrado por `frameAvatar`: 1,7 de altura, base
+  // em y = 0, envergadura 1,7 (braços em T).
+  function standardBox(): THREE.Box3 {
+    return new THREE.Box3(
+      new THREE.Vector3(-0.85, 0, -0.2),
+      new THREE.Vector3(0.85, 1.7, 0.2),
+    );
+  }
+
+  it("mira o centro da região cintura–cabeça e aproxima a câmera", () => {
+    const framing = computeWaistUpFraming(standardBox(), 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    expect(framing.position.x).toBeCloseTo(0, 10);
+    expect(framing.position.y).toBeCloseTo(1.275, 10);
+    expect(framing.position.z).toBeCloseTo(1.55, 2);
+    expect(framing.target.x).toBeCloseTo(0, 10);
+    expect(framing.target.y).toBeCloseTo(1.275, 10);
+    expect(framing.target.z).toBeCloseTo(0, 10);
+  });
+
+  it("a janela vertical cobre do quadril ao topo da cabeça", () => {
+    const framing = computeWaistUpFraming(standardBox(), 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    const halfHeight =
+      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
+      (framing.position.z - framing.target.z);
+    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(0.85);
+    expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.7);
+  });
+
+  it("a janela horizontal deixa os braços em T fora do quadro", () => {
+    const framing = computeWaistUpFraming(standardBox(), 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    // Container quadrado: meia-largura visível = meia-altura visível.
+    const halfWidth =
+      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
+      (framing.position.z - framing.target.z);
+    // A envergadura (1,7) é bem maior que a largura visível (~0,98):
+    // mãos, antebraços e cotovelos ficam fora; ombros e parte do braço
+    // continuam visíveis, como num retrato de meio corpo.
+    expect(halfWidth).toBeLessThan(0.85);
+    expect(halfWidth).toBeGreaterThan(0.22);
+  });
+
+  it("acompanha o centro do modelo quando ele não está na origem", () => {
+    const box = new THREE.Box3(
+      new THREE.Vector3(-0.55, 0.2, -0.2),
+      new THREE.Vector3(1.15, 1.9, 0.2),
+    );
+    const framing = computeWaistUpFraming(box, 35);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    expect(framing.position.x).toBeCloseTo(0.3, 10);
+    expect(framing.target.x).toBeCloseTo(0.3, 10);
+    expect(framing.target.y).toBeCloseTo(1.475, 10);
+  });
+
+  it("retorna null para caixa vazia ou degenerada e FOV inválido", () => {
+    expect(computeWaistUpFraming(new THREE.Box3(), 35)).toBeNull();
+    const flat = new THREE.Box3(
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(1, 0, 1),
+    );
+    expect(computeWaistUpFraming(flat, 35)).toBeNull();
+    expect(computeWaistUpFraming(standardBox(), 0)).toBeNull();
   });
 });
 

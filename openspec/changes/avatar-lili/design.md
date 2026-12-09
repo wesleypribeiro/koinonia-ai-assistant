@@ -38,7 +38,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 
 **Goals:**
 
-- A página inicial mostra a Lili como avatar 3D no centro do console, no lugar da esfera, reagindo aos estados da conversa.
+- A página inicial mostra a Lili como avatar 3D no centro do console, no lugar da esfera, em enquadramento da cintura para cima, reagindo aos estados da conversa.
 - A boca do avatar se move com o áudio reproduzido, trecho a trecho, nos fluxos de texto e de voz.
 - O avatar respira, pisca e move levemente a cabeça quando visível; fica estático com `prefers-reduced-motion`.
 - Sem o arquivo do modelo, a interface volta para a esfera atual, sem erro e sem quebrar a conversa.
@@ -70,7 +70,7 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 
 ### 2. Renderização com Three.js + react-three-fiber, no mesmo slot da esfera
 
-**Decisão:** novo componente `LiliAvatar` em `apps/web/components/LiliAvatar.tsx`, que renderiza o `.glb` num `<Canvas>` do `@react-three/fiber` dentro da mesma área que a esfera ocupa hoje (`h-60 w-60`, `sm:h-80 sm:w-80`), recebendo `state` (`idle` | `listening` | `processing` | `speaking`) e `getLevel: () => number` — a mesma interface que o `AudioOrb` recebe do `ChatConversation`. A animação é aplicada pelo loop `useFrame` do fiber (um `requestAnimationFrame` por quadro), escrevendo nos morph targets e na rotação da cabeça sem re-render do React por quadro. Dependências novas: `three@0.187.0` e `@react-three/fiber@9.8.2` (linha v9, compatível com React 19.3.1) + `@types/three@0.187.0` (devDependency); `@react-three/drei` NÃO foi necessário — o `GLTFLoader` do `three` basta, isolado em `apps/web/lib/avatar-loader.ts` para os testes. O enquadramento é por `Box3` (centraliza, apoia a base em y = 0, escala para altura ~1,7) com câmera fixa; os controles de animação são descobertos na cena em `apps/web/lib/avatar-controls.ts`.
+**Decisão:** novo componente `LiliAvatar` em `apps/web/components/LiliAvatar.tsx`, que renderiza o `.glb` num `<Canvas>` do `@react-three/fiber` dentro da mesma área que a esfera ocupa hoje (`h-60 w-60`, `sm:h-80 sm:w-80`), recebendo `state` (`idle` | `listening` | `processing` | `speaking`) e `getLevel: () => number` — a mesma interface que o `AudioOrb` recebe do `ChatConversation`. A animação é aplicada pelo loop `useFrame` do fiber (um `requestAnimationFrame` por quadro), escrevendo nos morph targets e na rotação da cabeça sem re-render do React por quadro. Dependências novas: `three@0.187.0` e `@react-three/fiber@9.8.2` (linha v9, compatível com React 19.3.1) + `@types/three@0.187.0` (devDependency); `@react-three/drei` NÃO foi necessário — o `GLTFLoader` do `three` basta, isolado em `apps/web/lib/avatar-loader.ts` para os testes. O enquadramento é por `Box3` (centraliza, apoia a base em y = 0, escala para altura ~1,7) com a câmera calculada da bounding box para o enquadramento cintura-para-cima (decisão 11); os controles de animação são descobertos na cena em `apps/web/lib/avatar-controls.ts`.
 
 **Racional:** reutilizar o slot, os estados e a fonte de nível da esfera é o menor caminho que preserva tudo o que já foi verificado: o `ChatConversation` já orquestra microfone, reprodução segmentada e sincronização texto/áudio, e o avatar só consome os mesmos sinais. O padrão de animação fora do React é o mesmo da esfera, já testado.
 
@@ -156,6 +156,19 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 **Alternativas consideradas:**
 - Animar a boca do T1 por outro meio (ex.: escalar a região da boca) — rejeitado: sem morph nem osso da mandíbula, qualquer deformação seria artificial e de baixa qualidade.
 - Aceitar o T1 e abrir mão do lip-sync — rejeitado: a boca que acompanha a fala é o requisito central da change.
+
+### 11. Enquadramento da cintura para cima (a pose em T fora do quadro)
+
+**Decisão:** o avatar é enquadrado só do quadril para cima: a câmera mira o centro da região cintura–cabeça e a distância é calculada da bounding box do modelo já enquadrado (`computeWaistUpFraming`, em `apps/web/lib/avatar-controls.ts`) — a linha do quadril é a metade da altura do modelo (as articulações do quadril ficam perto da metade da altura num humanoide), a janela vertical vai dela até o topo da cabeça com margem 1,15, e a distância sai dessa meia-altura e do FOV 35 (`AVATAR_CAMERA_FOV`, o mesmo do `<Canvas>`). Para o modelo padrão (altura 1,7, base em y = 0): mira em y = 1,275 e distância ≈ 1,55. O container, os estados, o lip-sync, o idle, o fallback e a acessibilidade não mudam; os braços **não** são reposados por rotação de ossos.
+
+**Racional:** a pose em T de braços abertos do modelo exportado parecia estranha no quadro de corpo inteiro — foi o pedido do Wesley depois que o T2 funcionou. O enquadramento resolve sem tocar no rig: a câmera mais próxima corta a envergadura, e o rosto fica maior e mais legível no mesmo slot da esfera.
+
+**Limitação honesta:** como o container é quadrado, a meia-largura visível é igual à meia-altura — os braços ficam fora do quadro a partir do cotovelo, mas ombros e parte do braço continuam visíveis, como num retrato de meio corpo. Esconder os braços por completo exigiria um viewport mais estreito que alto (mudar o tamanho do container) ou reposar os braços no rig (mudar a pose do modelo) — os dois fora do pedido, que é só enquadramento. A verificação 4.1 confirma visualmente se o corte ficou bom.
+
+**Alternativas consideradas:**
+- Reposar os braços por rotação dos ossos dos ombros — rejeitado: o pedido é enquadramento, não mudar a pose do rig; rotacionar ossos fora do idle previsto pode conflitar com as animações do modelo.
+- Estreitar o canvas dentro do container quadrado — rejeitado: deixaria faixas vazias nas laterais e mudaria o layout do console; o corte pela câmera já tira a pose estranha do quadro.
+- Manter o corpo inteiro — rejeitado: é exatamente o que o Wesley pediu para mudar.
 
 ## Risks / Trade-offs
 

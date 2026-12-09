@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import type * as THREE from "three";
+import * as THREE from "three";
 import {
   applyBlink,
   applyJaw,
+  AVATAR_CAMERA_FOV,
+  computeWaistUpFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -33,6 +35,12 @@ import type { OrbState } from "./AudioOrb";
  * osso da mandíbula; sem morfologia de boca quando o modelo não traz
  * nenhum dos dois). O movimento idle (respiração, piscar, cabeça) é
  * procedural. Com `prefers-reduced-motion`, o avatar fica estático.
+ *
+ * O enquadramento é da cintura para cima: a câmera mira o centro da
+ * região cintura–cabeça e a distância sai da bounding box do modelo
+ * (ver `computeWaistUpFraming`), então os braços em T ficam fora do
+ * quadro a partir do cotovelo. Os braços não são reposados — o pedido
+ * é enquadramento, não mudar a pose do rig.
  *
  * A renderização real só pode ser validada num navegador com WebGL
  * (tarefa 4.1); em jsdom, os testes usam o loader e o Canvas falsos.
@@ -88,16 +96,31 @@ function AvatarScene({
   const headRef = useRef<THREE.Object3D | null>(null);
   const jawRef = useRef(0);
 
-  // Enquadra o modelo e descobre os controles de animação, uma vez por modelo.
+  // Enquadra o modelo (cintura para cima) e descobre os controles de
+  // animação, uma vez por modelo. A câmera é posicionada a partir da
+  // bounding box real; sem enquadramento válido, fica a posição
+  // padrão do `<Canvas>` e o modelo aparece inteiro.
   useEffect(() => {
     frameAvatar(gltf.scene);
+    const framing = computeWaistUpFraming(
+      new THREE.Box3().setFromObject(gltf.scene),
+      AVATAR_CAMERA_FOV,
+    );
+    if (framing !== null) {
+      camera.position.set(
+        framing.position.x,
+        framing.position.y,
+        framing.position.z,
+      );
+      camera.lookAt(framing.target);
+    }
     const control = findMouthControl(gltf.scene);
     controlRef.current = control;
     // Diagnóstico imediato no console: o próximo teste no navegador
     // mostra aqui se a boca é por blendshape, por osso ou inexistente.
     console.info("[LiliAvatar] controle de boca:", control.kind);
     headRef.current = findHeadBone(gltf.scene);
-  }, [gltf]);
+  }, [gltf, camera]);
 
   useFrame(() => {
     const group = groupRef.current;
@@ -123,12 +146,6 @@ function AvatarScene({
       group.rotation.x = motion.pitch;
     }
   });
-
-  // A câmera mira o centro do modelo (altura ~1,05) e é fixa.
-  useEffect(() => {
-    camera.position.set(0, 1.25, 3.2);
-    camera.lookAt(0, 1.05, 0);
-  }, [camera]);
 
   return (
     <>
@@ -206,10 +223,17 @@ export default function LiliAvatar({
     >
       {model !== null && (
         <div aria-hidden="true" className="h-full w-full">
+          {/*
+            Posição padrão da câmera para o modelo padrão (altura 1,7,
+            base em y = 0): mira (0,85 + 1,7) / 2 = 1,275 e distância
+            0,489 / tan(17,5°) ≈ 1,55 — os mesmos valores que
+            `computeWaistUpFraming` calcula da bounding box real assim
+            que o modelo carrega (o efeito em `AvatarScene` recalcula).
+          */}
           <Canvas
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: true }}
-            camera={{ position: [0, 1.25, 3.2], fov: 35 }}
+            camera={{ position: [0, 1.275, 1.55], fov: AVATAR_CAMERA_FOV }}
           >
             <AvatarScene
               gltf={model}

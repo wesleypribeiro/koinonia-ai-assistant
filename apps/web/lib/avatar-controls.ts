@@ -30,6 +30,70 @@ import * as THREE from "three";
 /** Altura alvo do modelo enquadrado, em unidades da cena. */
 const TARGET_HEIGHT = 1.7;
 
+/** FOV vertical da câmera do avatar, em graus (o mesmo do `<Canvas>`). */
+export const AVATAR_CAMERA_FOV = 35;
+
+/**
+ * Fração da altura do modelo onde fica a linha do quadril: as
+ * articulações do quadril ficam perto da metade da altura num
+ * humanoide, então a janela do enquadramento começa na metade.
+ */
+const WAIST_FRACTION = 0.5;
+
+/**
+ * Folga ao redor do enquadramento (a cabeça e o quadril não encostam
+ * na borda do quadro): a meia-altura visível é a da janela
+ * cintura–cabeça vezes esta margem.
+ */
+const FRAME_MARGIN = 1.15;
+
+export type WaistUpFraming = {
+  /** Posição da câmera, na frente do modelo e na altura da mira. */
+  position: THREE.Vector3;
+  /** Ponto para onde a câmera olha: o centro da região cintura–cabeça. */
+  target: THREE.Vector3;
+};
+
+/**
+ * Enquadramento cintura-para-cima a partir da bounding box do modelo
+ * já enquadrado por `frameAvatar` (base em y = 0, altura ~1,7): a
+ * janela vertical vai da linha do quadril até o topo da cabeça, com
+ * folga; a distância da câmera sai dessa meia-altura e do FOV. Como o
+ * container é quadrado, a meia-largura visível é igual à meia-altura —
+ * e como a envergadura dos braços em T é bem maior que isso, os braços
+ * ficam fora do quadro a partir do cotovelo, restando ombros e parte
+ * do braço. Retorna null quando a caixa é vazia ou degenerada, ou o
+ * FOV é inválido, e a câmera não deve ser tocada nesses casos.
+ */
+export function computeWaistUpFraming(
+  box: THREE.Box3,
+  fovDegrees: number,
+): WaistUpFraming | null {
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  if (
+    !Number.isFinite(size.y) ||
+    size.y <= 0 ||
+    !Number.isFinite(fovDegrees) ||
+    fovDegrees <= 0 ||
+    fovDegrees >= 180
+  ) {
+    return null;
+  }
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  const bottomY = box.min.y + WAIST_FRACTION * size.y;
+  const topY = box.max.y;
+  const aimY = (bottomY + topY) / 2;
+  const halfHeight = ((topY - bottomY) / 2) * FRAME_MARGIN;
+  const distance =
+    halfHeight / Math.tan(THREE.MathUtils.degToRad(fovDegrees) / 2);
+  return {
+    position: new THREE.Vector3(center.x, aimY, center.z + distance),
+    target: new THREE.Vector3(center.x, aimY, center.z),
+  };
+}
+
 /**
  * Normaliza um nome de morph target para comparação: minúsculas e sem
  * `_` — assim `jawOpen`, `JawOpen` e `jaw_open` são o mesmo nome, e o

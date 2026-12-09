@@ -12,6 +12,9 @@ import { loadAvatarModel } from "@/lib/avatar-loader";
  * elementos desconhecidos no DOM falso e geram avisos no console — ruído
  * esperado aqui, não falha.
  */
+const mockCameraPositionSet = vi.fn();
+const mockCameraLookAt = vi.fn();
+
 vi.mock("@react-three/fiber", () => ({
   Canvas: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="avatar-canvas">{children}</div>
@@ -19,7 +22,10 @@ vi.mock("@react-three/fiber", () => ({
   useFrame: () => undefined,
   useThree: (selector: (state: unknown) => unknown) =>
     selector({
-      camera: { position: { set: vi.fn() }, lookAt: vi.fn() },
+      camera: {
+        position: { set: mockCameraPositionSet },
+        lookAt: mockCameraLookAt,
+      },
     }),
 }));
 
@@ -72,6 +78,34 @@ describe("LiliAvatar", () => {
     );
     await waitFor(() => expect(onLoadError).toHaveBeenCalledTimes(1));
     expect(container.firstChild).toBeNull();
+  });
+
+  it("enquadra da cintura para cima ao carregar o modelo", async () => {
+    // Cena com a caixa do modelo padrão: 1,7 de altura, base em y = 0,
+    // envergadura 1,7 (braços em T).
+    const scene = new THREE.Group();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 1.7, 0.4),
+      new THREE.MeshBasicMaterial(),
+    );
+    mesh.position.set(0, 0.85, 0);
+    scene.add(mesh);
+    mockedLoad.mockResolvedValue({ scene } as never);
+    render(<LiliAvatar state="idle" getLevel={() => 0} />);
+    await screen.findByTestId("avatar-canvas");
+    await waitFor(() => expect(mockCameraLookAt).toHaveBeenCalled());
+    const positionArgs = mockCameraPositionSet.mock.calls[0];
+    expect(positionArgs).toBeDefined();
+    expect(positionArgs?.[0]).toBeCloseTo(0, 5);
+    expect(positionArgs?.[1]).toBeCloseTo(1.275, 3);
+    expect(positionArgs?.[2]).toBeCloseTo(1.55, 2);
+    const lookAtArgs = mockCameraLookAt.mock.calls[0];
+    expect(lookAtArgs).toBeDefined();
+    // `lookAt` recebe o alvo como um único `Vector3`.
+    const lookAtTarget = lookAtArgs?.[0] as THREE.Vector3 | undefined;
+    expect(lookAtTarget?.x).toBeCloseTo(0, 5);
+    expect(lookAtTarget?.y).toBeCloseTo(1.275, 3);
+    expect(lookAtTarget?.z).toBeCloseTo(0, 5);
   });
 
   it("renderiza o container com prefers-reduced-motion", async () => {
