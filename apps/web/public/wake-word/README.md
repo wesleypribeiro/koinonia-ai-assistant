@@ -41,14 +41,45 @@ git clone https://github.com/nibor1896/custom-wakeword-trainer.git
 cd custom-wakeword-trainer
 python3.13 -m venv venv
 source venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
+
+Instale o **torch de CPU primeiro**: o `requirements.txt` traz o
+torch com CUDA, que baixa vários GB de pacotes NVIDIA (cudnn 519 MB,
+cublas 405 MB, cusparselt 170 MB, nvshmem 135 MB e outros) — no Fedora
+do Wesley isso estourou a cota de disco (`ERROR: Could not install
+packages due to an OSError: [Errno 122] Cota da disco excedida`,
+2026-12-10). O torch de CPU é bem menor e não baixa os pacotes CUDA;
+o treino em CPU funciona, só demora mais que em GPU.
 
 O treinador foi testado no Windows com Python 3.13 — no Fedora os
 caminhos são `venv/bin/activate` (não `venv\Scripts\`). Se algum
 pacote travar na instalação, vale conferir o `requirements.txt` dele
 antes de insistir. Precisa de ~20 GB livres se for baixar os
 negativos prontos — ou pule esse download, como no passo 3.
+
+**Se a instalação já falhou por cota de disco:** limpe o que ficou
+pela metade e recomece do zero, com o torch de CPU primeiro. Para
+diagnosticar, `df -h /home/wesleypribeiro` (espaço livre) e
+`quota -s` (cota usada):
+
+```bash
+rm -rf venv
+rm -rf ~/.cache/pip
+python3.13 -m venv venv
+source venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+```
+
+**Se o pip ainda tentar baixar o torch com CUDA** (porque o
+`requirements.txt` fixa a versão do torch), instale o resto sem ele:
+
+```bash
+grep -v "^torch" requirements.txt > requirements-cpu.txt
+pip install -r requirements-cpu.txt
+```
 
 ### Passo 1 — Gravar os positivos: 50x "Lili" com a sua voz
 
