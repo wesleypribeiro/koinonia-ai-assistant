@@ -44,6 +44,7 @@ source venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 pip install sounddevice
+pip install onnx
 ```
 
 Instale o **torch de CPU primeiro**: o `requirements.txt` traz o
@@ -61,6 +62,13 @@ o `pos 50 8` falha com `ModuleNotFoundError: No module named
 'sounddevice'` (2026-12-10). Se o `import sounddevice` falhar depois
 com `OSError: PortAudio library not found`, falta a biblioteca de
 sistema do PortAudio: `sudo dnf install portaudio`.
+
+O `onnx` também precisa ser instalado à parte: o fim do `train.py`
+exporta o modelo com `torch.onnx.export`, que exige o pacote `onnx`
+— sem ele, o treino inteiro roda e só falha na exportação, com
+`torch.onnx.OnnxExporterError: Module onnx is not installed!`
+(2026-12-10) — e o modelo treinado se perde, então é preciso
+treinar de novo.
 
 O treinador foi testado no Windows com Python 3.13 — no Fedora os
 caminhos são `venv/bin/activate` (não `venv\Scripts\`). Se algum
@@ -81,6 +89,7 @@ source venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 pip install sounddevice
+pip install onnx
 ```
 
 **Se o pip ainda tentar baixar o torch com CUDA** (porque o
@@ -90,6 +99,34 @@ pip install sounddevice
 grep -v "^torch" requirements.txt > requirements-cpu.txt
 pip install -r requirements-cpu.txt
 ```
+
+### Passo 0b — Baixar os modelos genéricos do openWakeWord
+
+O `train.py` espera os dois modelos genéricos de extração de
+features em `data/models/` — sem eles, falha com
+`onnxruntime ... NoSuchFile: Load model from .../data/models/melspectrogram.onnx failed. File doesn't exist`
+(2026-12-10). O README do treinador os lista como pré-requisito,
+mas a receita não tem o passo de baixar. Baixe do release v0.5.1
+do openWakeWord (os mesmos dois que o app web usa, com os tamanhos
+e hashes conferidos):
+
+```bash
+mkdir -p data/models
+cd data/models
+wget https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx
+wget https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx
+ls -l
+sha256sum melspectrogram.onnx embedding_model.onnx
+cd ../..
+```
+
+Conferência: `melspectrogram.onnx` com 1087958 bytes, SHA-256
+`ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f`;
+`embedding_model.onnx` com 1326578 bytes, SHA-256
+`70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f`.
+Não copie os modelos do pacote openwakeword instalado (versão
+antiga, com embedding diferente — piora a precisão); baixe os da
+v0.5.1.
 
 ### Passo 1 — Gravar os positivos: 50x "Lili" com a sua voz
 
