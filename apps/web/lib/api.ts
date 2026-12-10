@@ -1,4 +1,4 @@
-import { config } from "./config";
+import { getApiBaseUrl } from "./config";
 
 /**
  * Cliente HTTP do frontend para os endpoints de conversa do backend.
@@ -66,7 +66,7 @@ export async function sendChatMessage(
   history: ChatMessage[],
   message: string,
 ): Promise<string> {
-  const response = await fetch(`${config.NEXT_PUBLIC_API_URL}/chat`, {
+  const response = await fetch(`${getApiBaseUrl()}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message, history }),
@@ -82,7 +82,7 @@ export async function sendChatMessage(
 export async function transcribeAudio(audio: Blob): Promise<string> {
   const form = new FormData();
   form.append("file", audio, "gravacao.webm");
-  const response = await fetch(`${config.NEXT_PUBLIC_API_URL}/transcribe`, {
+  const response = await fetch(`${getApiBaseUrl()}/transcribe`, {
     method: "POST",
     body: form,
   });
@@ -95,7 +95,7 @@ export async function transcribeAudio(audio: Blob): Promise<string> {
 
 /** Consulta o estado do serviço, incluindo o provedor RVC local. */
 export async function fetchHealthStatus(): Promise<HealthStatus> {
-  const response = await fetch(`${config.NEXT_PUBLIC_API_URL}/health`);
+  const response = await fetch(`${getApiBaseUrl()}/health`);
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response));
   }
@@ -164,7 +164,7 @@ function readHeaderFloat(headers: Headers, name: string): number | null {
  * lidos dos cabeçalhos da resposta.
  */
 export async function synthesizeSpeech(text: string): Promise<SynthesisAudio> {
-  const response = await fetch(`${config.NEXT_PUBLIC_API_URL}/synthesize`, {
+  const response = await fetch(`${getApiBaseUrl()}/synthesize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),

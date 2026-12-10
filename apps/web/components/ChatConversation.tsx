@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AudioOrb, { type OrbState } from "./AudioOrb";
 import LiliAvatar from "./LiliAvatar";
 import DemoScript from "./DemoScript";
 import TypingIndicator from "./TypingIndicator";
+import WakeWordListener from "./WakeWordListener";
 import {
   createElementLevelSource,
   createMicrophoneLevelSource,
@@ -17,7 +18,9 @@ import {
   transcribeAudio,
   type ChatMessage,
 } from "@/lib/api";
+import { config } from "@/lib/config";
 import { splitReplyIntoSegments } from "@/lib/sentences";
+import { createWakeWordEngine, type WakeWordEngine } from "@/lib/wake-word";
 
 /**
  * Interface de conversa por texto e voz (change voice-conversation-core).
@@ -43,6 +46,12 @@ type Status = "idle" | "listening" | "processing" | "speaking";
 
 type ChatConversationProps = {
   recording?: boolean;
+  /**
+   * Motor de wake word (change versoes-fedora-android). Quando não
+   * informado, cria o motor openWakeWord; `null` desativa a escuta.
+   * Nos testes, passa-se o motor falso.
+   */
+  wakeWordEngine?: WakeWordEngine | null;
 };
 
 const STATUS_LABEL: Record<Exclude<Status, "idle">, string> = {
@@ -53,6 +62,7 @@ const STATUS_LABEL: Record<Exclude<Status, "idle">, string> = {
 
 export default function ChatConversation({
   recording = false,
+  wakeWordEngine,
 }: ChatConversationProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -74,6 +84,25 @@ export default function ChatConversation({
   const streamRef = useRef<MediaStream | null>(null);
   const levelSourceRef = useRef<AudioLevelSource | null>(null);
   const historyRef = useRef<HTMLOListElement | null>(null);
+  // Ativação por voz sem pedido: a gravação é descartada sem chamar o
+  // backend (a escuta volta para `ouvindo`).
+  const discardRecordingRef = useRef(false);
+
+  /**
+   * Motor de wake word (change versoes-fedora-android). Criar o motor
+   * não toca o microfone nem a rede: os modelos só são carregados
+   * quando o usuário liga a escuta. Com a escuta desligada, a conversa
+   * funciona exatamente como antes.
+   */
+  const wakeWord = useMemo(
+    () =>
+      wakeWordEngine === undefined
+        ? createWakeWordEngine({
+            modelBaseUrl: config.NEXT_PUBLIC_WAKE_WORD_MODEL_URL,
+          })
+        : wakeWordEngine,
+    [wakeWordEngine],
+  );
 
   const busy = status !== "idle";
 
@@ -264,6 +293,14 @@ export default function ChatConversation({
         stream.getTracks().forEach((track) => track.stop());
         levelSourceRef.current?.close();
         levelSourceRef.current = null;
+        if (discardRecordingRef.current) {
+          // Ativação por voz sem pedido (silêncio após "Lili"): o áudio
+          // anterior à ativação nunca é enviado — e este trecho, sem
+          // pedido, também não vai para o backend.
+          discardRecordingRef.current = false;
+          setStatus("idle");
+          return;
+        }
         void (async () => {
           setStatus("processing");
           setWaitingForReply(true);
@@ -293,6 +330,18 @@ export default function ChatConversation({
     recorderRef.current?.stop();
   }
 
+  /**
+   * Cancela a gravação em andamento sem enviar o áudio (ativação por
+   * voz sem pedido). A gravação por botão continua usando
+   * `stopRecording`, que envia normalmente.
+   */
+  const cancelRecording = useCallback(() => {
+    if (recorderRef.current !== null) {
+      discardRecordingRef.current = true;
+      recorderRef.current.stop();
+    }
+  }, []);
+
   return (
     <section
       id="conversa"
@@ -310,7 +359,11 @@ export default function ChatConversation({
       )}
 
       {status !== "idle" && (
-        <p role="status" className="text-sm text-cyan-200/80">
+        <p
+          role="status"
+          aria-label="Estado da conversa"
+          className="text-sm text-cyan-200/80"
+        >
           {status === "speaking" && speechPart !== null
             ? `Falando (parte ${speechPart.current} de ${speechPart.total})…`
             : STATUS_LABEL[status]}
@@ -319,6 +372,19 @@ export default function ChatConversation({
       {latency !== null && status === "speaking" && (
         <p className="text-sm tabular-nums text-slate-400">{latency}</p>
       )}
+
+      {/*
+        Escuta por palavra de ativação (change versoes-fedora-android):
+        desligada por padrão; ligada, detectar "Lili" inicia a mesma
+        gravação por voz do botão "Gravar áudio".
+      */}
+      <WakeWordListener
+        engine={wakeWord}
+        conversationStatus={status}
+        onWakeWord={() => void startRecording()}
+        onActivationTimeout={cancelRecording}
+        getAudioLevel={getLevel}
+      />
 
       {/*
         Sem aria-live no histórico: anunciar cada trecho revelado faria o

@@ -110,3 +110,80 @@ def test_dotenv_file_supplies_missing_app_env() -> None:
     finally:
         dotenv_path.unlink(missing_ok=True)
     assert result.returncode == 0, result.stderr
+
+
+def _run_host_with_env(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from app.config import settings; print(settings.host)",
+        ],
+        cwd=API_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _env_without_api_host() -> dict[str, str]:
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key not in ("APP_ENV", "API_HOST")
+    }
+
+
+def test_api_host_default_is_loopback() -> None:
+    """Sem API_HOST, o padrão continua 127.0.0.1: a rede local NÃO é
+    exposta por padrão (change versoes-fedora-android, 4.3)."""
+    env = {**_env_without_api_host(), "APP_ENV": "test"}
+    result = _run_host_with_env(env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "127.0.0.1"
+
+
+def test_api_host_accepts_listen_on_lan() -> None:
+    """API_HOST=0.0.0.0 é aceito: o backend escuta na rede local, para
+    o Android na mesma Wi-Fi (change versoes-fedora-android, 4.3)."""
+    env = {**_env_without_api_host(), "APP_ENV": "test", "API_HOST": "0.0.0.0"}
+    result = _run_host_with_env(env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "0.0.0.0"
+
+
+def test_api_host_accepts_lan_ip() -> None:
+    env = {
+        **_env_without_api_host(),
+        "APP_ENV": "test",
+        "API_HOST": "192.168.1.10",
+    }
+    result = _run_host_with_env(env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "192.168.1.10"
+
+
+def test_api_host_accepts_localhost() -> None:
+    env = {
+        **_env_without_api_host(),
+        "APP_ENV": "test",
+        "API_HOST": "localhost",
+    }
+    result = _run_host_with_env(env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "localhost"
+
+
+def test_api_host_rejects_invalid_value() -> None:
+    env = {**_env_without_api_host(), "APP_ENV": "test", "API_HOST": "banana"}
+    result = _run_host_with_env(env)
+    assert result.returncode != 0
+    assert "API_HOST" in result.stderr
+
+
+def test_api_host_rejects_empty_value() -> None:
+    env = {**_env_without_api_host(), "APP_ENV": "test", "API_HOST": ""}
+    result = _run_host_with_env(env)
+    assert result.returncode != 0
+    assert "API_HOST" in result.stderr

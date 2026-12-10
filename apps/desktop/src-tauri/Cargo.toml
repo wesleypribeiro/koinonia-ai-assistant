@@ -1,0 +1,39 @@
+[package]
+name = "lili-ai-desktop"
+version = "0.1.0"
+description = "Lili AI — assistente pessoal de IA (versão Fedora/Android, Tauri 2.x)"
+authors = ["Koinonia Dev"]
+license = "MIT"
+edition = "2021"
+
+# O binário é o shell Tauri: carrega o app web (apps/web) na webview do
+# sistema, gerencia a bandeja, o backend acompanhante (sidecar) e, no
+# Android, o serviço em primeiro plano da escuta. Nenhum teste aqui
+# exige microfone, alto-falante ou aparelho real: a detecção da palavra
+# "Lili" roda no app web (openWakeWord/WASM) e os testes cobrem só a
+# lógica pura (configuração, resolução de caminhos, montagem de
+# comandos, máquina de estados da escuta).
+
+# A biblioteca é o alvo do build Android do Tauri (`cargo build --lib
+# --target aarch64-linux-android`): sem o `crate-type` abaixo, o build
+# falha com "Library artifact not found ... liblili_ai_desktop.so".
+# O `cdylib` gera o `.so` que o app Android carrega; o `staticlib` e
+# o `rlib` cobrem os outros usos do alvo.
+[lib]
+name = "lili_ai_desktop"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+# JNI só no Android, para ligar/desligar o serviço em primeiro plano
+# (ver src/mobile.rs). No desktop não há dependência nativa extra.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[dev-dependencies]
+tempfile = "3"

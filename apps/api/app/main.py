@@ -54,15 +54,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS restrito ao frontend local (desenvolvimento). Sem ele, o
-# navegador descarta as respostas do backend mesmo com HTTP 200 — foi
-# o que aconteceu na verificação da `jarvis-interface`: o uvicorn
-# registrava `GET /health 200 OK`, mas a interface mostrava
-# "Backend indisponível". Os cabeçalhos `X-Koinonia-RVC-*` precisam
-# estar em `expose_headers` para o navegador poder lê-los.
+# CORS restrito ao frontend local (desenvolvimento) e às origens do
+# aplicativo Tauri. Sem ele, o navegador descarta as respostas do
+# backend mesmo com HTTP 200 — foi o que aconteceu na verificação da
+# `jarvis-interface`: o uvicorn registrava `GET /health 200 OK`, mas
+# a interface mostrava "Backend indisponível". O app web dentro do
+# shell Tauri busca a partir da origem `tauri://localhost` (desktop)
+# e `https://tauri.localhost` (webview do Android) — sem as duas na
+# lista, a 5.3 falharia mesmo com o APK instalado (change
+# versoes-fedora-android, 3.1/4.1). Os cabeçalhos `X-Koinonia-RVC-*`
+# precisam estar em `expose_headers` para o navegador poder lê-los.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "tauri://localhost",
+        "https://tauri.localhost",
+    ],
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
     expose_headers=[
@@ -76,6 +85,23 @@ app.include_router(health.router)
 app.include_router(chat.router)
 app.include_router(transcribe.router)
 app.include_router(synthesize.router)
+
+
+if __name__ == "__main__":
+    # Execução direta (``python -m app.main``): sobe o uvicorn com o
+    # host e a porta da configuração — é o que honra o API_HOST do
+    # .env (padrão 127.0.0.1; 0.0.0.0 escuta na rede local, para o
+    # Android na mesma Wi-Fi — change versoes-fedora-android, 4.3).
+    # O comando com ``uvicorn app.main:app --host ...`` continua
+    # funcionando como antes e tem precedência quando usado.
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=settings.host,
+        port=settings.port,
+        log_level=settings.log_level,
+    )
 
 
 @app.get("/", include_in_schema=False)

@@ -7,6 +7,7 @@ do módulo, para que o serviço falhe de forma explícita — identificando
 a variável ausente — em vez de iniciar parcialmente.
 """
 
+import ipaddress
 import os
 from pathlib import Path
 
@@ -26,6 +27,23 @@ REQUIRED_ENV_VARS = ("APP_ENV",)
 VALID_APP_ENVS = ("development", "test", "production")
 
 
+def _is_valid_api_host(value: str) -> bool:
+    """Valida o ``API_HOST``: ``localhost`` ou um endereço IP válido.
+
+    Aceita IPv4 (``127.0.0.1``, ``0.0.0.0``, IP da rede local) e IPv6.
+    Nomes de host genéricos não são aceitos — o backend só precisa
+    destes casos e um erro de digitação aqui deixaria o serviço
+    inacessível sem explicação.
+    """
+    if not value or value == "localhost":
+        return value == "localhost"
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
 class Settings:
     """Configuração imutável carregada do ambiente."""
 
@@ -43,7 +61,23 @@ class Settings:
                 f"APP_ENV inválido: {app_env!r}. Valores válidos: {valid}"
             )
         self.app_env = app_env
-        self.host = os.environ.get("API_HOST", "127.0.0.1")
+        # Host do backend. O padrão continua 127.0.0.1 (só o próprio
+        # computador alcança o backend). Para o Android na mesma Wi-Fi
+        # (change versoes-fedora-android, tarefa 4.3), API_HOST=0.0.0.0
+        # escuta em todas as interfaces da rede local; também vale um
+        # IP da rede local (ex.: 192.168.1.10). Valores inválidos
+        # falham na inicialização com erro explícito, como as outras
+        # variáveis — nunca exponha a rede por engano nem suba o
+        # serviço com um host que o uvicorn rejeitaria depois.
+        api_host = os.environ.get("API_HOST", "127.0.0.1")
+        if not _is_valid_api_host(api_host):
+            raise RuntimeError(
+                "API_HOST inválido: "
+                f"{api_host!r}. Use 127.0.0.1 (padrão), 0.0.0.0 "
+                "(rede local, para o Android na mesma Wi-Fi), "
+                "localhost ou um endereço IP válido."
+            )
+        self.host = api_host
         self.port = int(os.environ.get("API_PORT", "8000"))
         self.log_level = os.environ.get("LOG_LEVEL", "info")
         # OpenAI API (LLM + Whisper): a chave é opcional na inicialização

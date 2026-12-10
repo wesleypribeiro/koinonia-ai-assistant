@@ -68,7 +68,7 @@ O sistema SHALL ter um botão que liga e desliga a escuta. Desligada, o sistema 
 
 ### Requirement: Motor de wake word intercambiável
 
-O sistema SHALL isolar o motor de wake word atrás de uma interface (`WakeWordEngine`: iniciar, parar, ouvir, evento de detecção), de modo que trocar o motor (openWakeWord, Porcupine ou Sherpa-ONNX) SHALL NOT exigir reescrever a escuta nem o fluxo de conversa. O motor inicial SHALL ser o openWakeWord, com o modelo da palavra "Lili" treinado por áudio sintético em pt-BR.
+O sistema SHALL isolar o motor de wake word atrás de uma interface (`WakeWordEngine`: iniciar, parar, ouvir, evento de detecção), de modo que trocar o motor (openWakeWord ou Sherpa-ONNX, plano B) SHALL NOT exigir reescrever a escuta nem o fluxo de conversa. O motor inicial SHALL ser o openWakeWord, com o modelo da palavra "Lili" treinado por áudio sintético em pt-BR.
 
 #### Scenario: Troca de motor sem reescrever a escuta
 

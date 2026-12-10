@@ -97,6 +97,39 @@ class MockMediaRecorder {
   }
 }
 
+/** Configuração dos mocks de áudio, mídia e rede da conversa. */
+function setupConversationMocks(): void {
+  MockAudio.instances = [];
+  MockAudio.playShouldFail = false;
+  MockMediaRecorder.instances = [];
+  mockAvatarControl.shouldFail = true;
+  vi.stubGlobal("Audio", MockAudio);
+  vi.stubGlobal("MediaRecorder", MockMediaRecorder);
+  URL.createObjectURL = vi.fn(() => "blob:fake-audio");
+  URL.revokeObjectURL = vi.fn();
+  Object.defineProperty(window.navigator, "mediaDevices", {
+    value: {
+      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }),
+    },
+    configurable: true,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: Parameters<typeof fetch>[0]) => {
+      if (String(url).endsWith("/chat")) {
+        return jsonResponse({ reply: "Olá! Tudo bem?" });
+      }
+      if (String(url).endsWith("/transcribe")) {
+        return jsonResponse({ text: "oi, tudo bem" });
+      }
+      if (String(url).endsWith("/synthesize")) {
+        return jsonResponse({}, 200);
+      }
+      throw new Error(`URL inesperada: ${String(url)}`);
+    }),
+  );
+}
+
 describe("ChatConversation", () => {
   const longReply =
     "Esta é a primeira frase da resposta, longa o suficiente para ocupar um trecho. " +
@@ -104,35 +137,7 @@ describe("ChatConversation", () => {
     "Esta é a terceira frase da resposta, que vai para o trecho seguinte da reprodução.";
 
   beforeEach(() => {
-    MockAudio.instances = [];
-    MockAudio.playShouldFail = false;
-    MockMediaRecorder.instances = [];
-    mockAvatarControl.shouldFail = true;
-    vi.stubGlobal("Audio", MockAudio);
-    vi.stubGlobal("MediaRecorder", MockMediaRecorder);
-    URL.createObjectURL = vi.fn(() => "blob:fake-audio");
-    URL.revokeObjectURL = vi.fn();
-    Object.defineProperty(window.navigator, "mediaDevices", {
-      value: {
-        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }),
-      },
-      configurable: true,
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: Parameters<typeof fetch>[0]) => {
-        if (String(url).endsWith("/chat")) {
-          return jsonResponse({ reply: "Olá! Tudo bem?" });
-        }
-        if (String(url).endsWith("/transcribe")) {
-          return jsonResponse({ text: "oi, tudo bem" });
-        }
-        if (String(url).endsWith("/synthesize")) {
-          return jsonResponse({}, 200);
-        }
-        throw new Error(`URL inesperada: ${String(url)}`);
-      }),
-    );
+    setupConversationMocks();
   });
 
   async function finishSpeaking(): Promise<void> {
@@ -143,7 +148,9 @@ describe("ChatConversation", () => {
     // A conclusão da reprodução é assíncrona: aguarda o status voltar
     // a "idle" antes de enviar a próxima mensagem.
     await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("status", { name: "Estado da conversa" }),
+      ).not.toBeInTheDocument(),
     );
   }
 
@@ -188,7 +195,9 @@ describe("ChatConversation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     // Enquanto o /chat não responde, os pontinhos aparecem.
     expect(await screen.findByTestId("typing-indicator")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Processando…");
+    expect(
+      screen.getByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Processando…");
     act(() => {
       resolveChat(jsonResponse({ reply: "Olá! Tudo bem?" }));
     });
@@ -253,7 +262,9 @@ describe("ChatConversation", () => {
     );
     render(<ChatConversation />);
     fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
+    expect(
+      await screen.findByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Ouvindo…");
     // Durante a gravação, ainda não há espera pela resposta.
     expect(screen.queryByTestId("typing-indicator")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
@@ -292,9 +303,9 @@ describe("ChatConversation", () => {
   it("mostra o estado de fala e reproduz o áudio da resposta", async () => {
     render(<ChatConversation />);
     await sendText("Oi");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Falando (parte 1 de 1)…",
-    );
+    expect(
+      screen.getByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Falando (parte 1 de 1)…");
     expect(MockAudio.instances).toHaveLength(1);
     expect(MockAudio.instances[0].play).toHaveBeenCalled();
   });
@@ -321,9 +332,9 @@ describe("ChatConversation", () => {
     // O texto do primeiro trecho aparece quando o áudio dele começa a tocar.
     await sendText("Oi", segments[0]);
     await waitFor(() => expect(MockAudio.instances.length).toBe(1));
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Falando (parte 1 de 2)…",
-    );
+    expect(
+      screen.getByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Falando (parte 1 de 2)…");
     expect(
       screen.getByText(/Parte 1 de 2 · síntese .* · RVC 1.2 s/),
     ).toBeInTheDocument();
@@ -340,16 +351,18 @@ describe("ChatConversation", () => {
     });
     await waitFor(() => expect(MockAudio.instances.length).toBe(2));
     expect(synthesizeCalls()).toHaveLength(2);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Falando (parte 2 de 2)…",
-    );
+    expect(
+      screen.getByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Falando (parte 2 de 2)…");
     // Com o segundo trecho tocando, o texto completo está visível.
     expect(screen.getByText(longReply)).toBeInTheDocument();
     act(() => {
       MockAudio.instances[1].onended?.();
     });
     await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("status", { name: "Estado da conversa" }),
+      ).not.toBeInTheDocument(),
     );
   });
 
@@ -390,7 +403,9 @@ describe("ChatConversation", () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("status", { name: "Estado da conversa" }),
+      ).not.toBeInTheDocument(),
     );
   });
 
@@ -412,7 +427,9 @@ describe("ChatConversation", () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("status", { name: "Estado da conversa" }),
+      ).not.toBeInTheDocument(),
     );
   });
 
@@ -442,7 +459,9 @@ describe("ChatConversation", () => {
   it("grava áudio, transcreve e envia a transcrição como mensagem", async () => {
     render(<ChatConversation />);
     fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
+    expect(
+      await screen.findByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Ouvindo…");
     fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
     await screen.findByText("oi, tudo bem");
     // A resposta aparece quando o áudio dela começa a tocar.
@@ -508,7 +527,9 @@ describe("ChatConversation", () => {
       }),
     ).toHaveAttribute("data-state", "idle");
     fireEvent.click(screen.getByRole("button", { name: "Gravar áudio" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Ouvindo…");
+    expect(
+      await screen.findByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Ouvindo…");
     expect(
       screen.getByRole("img", { name: "Esfera da assistente — ouvindo" }),
     ).toHaveAttribute("data-state", "listening");
@@ -568,5 +589,146 @@ describe("ChatConversation", () => {
     });
     expect(within(history).getByText(DEMO_SUGGESTIONS[0])).toBeInTheDocument();
     await screen.findByText("Olá! Tudo bem?");
+  });
+});
+
+describe("ChatConversation com ativação por voz", () => {
+  beforeEach(() => {
+    setupConversationMocks();
+  });
+
+  /**
+   * Motor falso para o fluxo de ativação: detecção simulada, sem
+   * microfone e sem modelo real. A ativação dispara o mesmo fluxo do
+   * botão "Gravar áudio" (gravar → /transcribe → /chat → /synthesize
+   * → tocar por trechos).
+   */
+  type FakeEngineControl = {
+    engine: import("@/lib/wake-word").WakeWordEngine;
+    emit: () => void;
+  };
+
+  function createFakeEngine(): FakeEngineControl {
+    const listeners = new Set<
+      (d: import("@/lib/wake-word").WakeWordDetection) => void
+    >();
+    const engine = {
+      name: "fake",
+      wakeWord: "Lili",
+      available: true,
+      unavailableReason: null,
+      listening: false,
+      start: vi.fn(async () => {
+        engine.listening = true;
+      }),
+      stop: vi.fn(async () => {
+        engine.listening = false;
+      }),
+      setPaused: vi.fn(),
+      onDetection: vi.fn((listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      }),
+    } as unknown as import("@/lib/wake-word").WakeWordEngine & {
+      listening: boolean;
+    };
+    return {
+      engine,
+      emit: () => {
+        for (const listener of listeners) {
+          listener({ score: 0.9, threshold: 0.5, detectedAt: 0 });
+        }
+      },
+    };
+  }
+
+  async function enableListening(): Promise<void> {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ligar a escuta por voz" }),
+    );
+    await screen.findByText("Ouvindo por “Lili…”");
+  }
+
+  async function sendText(
+    text: string,
+    expectedReply = "Olá! Tudo bem?",
+  ): Promise<void> {
+    fireEvent.change(screen.getByLabelText("Mensagem"), {
+      target: { value: text },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await screen.findByText(expectedReply);
+  }
+
+  it("ativação por voz inicia o mesmo fluxo da gravação por botão", async () => {
+    const control = createFakeEngine();
+    render(<ChatConversation wakeWordEngine={control.engine} />);
+    await enableListening();
+    act(() => {
+      control.emit();
+    });
+    // A detecção inicia a gravação: o estado da conversa é "Ouvindo…"
+    // e o indicador de escuta é "Ouvindo você…".
+    expect(
+      await screen.findByRole("status", { name: "Estado da conversa" }),
+    ).toHaveTextContent("Ouvindo…");
+    expect(
+      screen.getByRole("status", { name: "Estado da escuta" }),
+    ).toHaveTextContent("Ouvindo você…");
+    fireEvent.click(screen.getByRole("button", { name: "Parar gravação" }));
+    await screen.findByText("oi, tudo bem");
+    await screen.findByText("Olá! Tudo bem?");
+    const transcribeCalls = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => (url as string).endsWith("/transcribe"));
+    expect(transcribeCalls).toHaveLength(1);
+  });
+
+  it("botão e texto continuam funcionando com a escuta desligada", async () => {
+    render(<ChatConversation wakeWordEngine={null} />);
+    expect(
+      screen.queryByRole("button", { name: "Ligar a escuta por voz" }),
+    ).not.toBeInTheDocument();
+    await sendText("Oi, tudo bem?");
+    expect(screen.getByText("Olá! Tudo bem?")).toBeInTheDocument();
+  });
+
+  it("silêncio após a ativação cancela a gravação sem chamar o backend", async () => {
+    const control = createFakeEngine();
+    render(<ChatConversation wakeWordEngine={control.engine} />);
+    await enableListening();
+    // Temporizadores falsos antes da ativação: o intervalo de silêncio
+    // é criado na ativação e precisa ser falso para avançar no teste.
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        control.emit();
+      });
+      // A gravação começa por microtarefas (getUserMedia falso): o
+      // `act` vazio as drena sem precisar de temporizadores reais.
+      await act(async () => {});
+      expect(
+        screen.getByRole("status", { name: "Estado da conversa" }),
+      ).toHaveTextContent("Ouvindo…");
+      await act(async () => {
+        vi.advanceTimersByTime(8000);
+      });
+      // A gravação foi cancelada sem transcrever: o backend não foi
+      // chamado e a conversa voltou para a espera.
+      const transcribeCalls = vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => (url as string).endsWith("/transcribe"));
+      expect(transcribeCalls).toHaveLength(0);
+      expect(
+        screen.queryByRole("status", { name: "Estado da conversa" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("status", { name: "Estado da escuta" }),
+      ).toHaveTextContent("Ouvindo por “Lili…”");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

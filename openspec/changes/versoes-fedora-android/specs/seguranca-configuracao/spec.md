@@ -4,7 +4,7 @@
 
 ### Requirement: Escuta contínua sem gravação
 
-O microfone SHALL ficar aberto durante a escuta, mas o sistema SHALL NOT gravar nem armazenar nenhum áudio antes da ativação: o áudio é processado em janelas curtas no dispositivo e descartado em seguida. Só o pedido — o áudio depois da palavra "Lili" — SHALL ir para o backend, pelo fluxo atual (`/transcribe`), e ser descartado como hoje. A regra de não versionar arquivos de voz, credenciais ou gravações pessoais SHALL continuar valendo, e passa a cobrir também o modelo da palavra (`.onnx` do openWakeWord, ou `.ppn` do Porcupine) e qualquer amostra de áudio usada no treino ou no teste da palavra.
+O microfone SHALL ficar aberto durante a escuta, mas o sistema SHALL NOT gravar nem armazenar nenhum áudio antes da ativação: o áudio é processado em janelas curtas no dispositivo e descartado em seguida. Só o pedido — o áudio depois da palavra "Lili" — SHALL ir para o backend, pelo fluxo atual (`/transcribe`), e ser descartado como hoje. A regra de não versionar arquivos de voz, credenciais ou gravações pessoais SHALL continuar valendo, e passa a cobrir também o modelo da palavra (`.onnx` do openWakeWord) e qualquer amostra de áudio usada no treino ou no teste da palavra.
 
 #### Scenario: Escuta ligada sem gravação
 
@@ -29,7 +29,7 @@ A detecção da palavra SHALL rodar no dispositivo (on-device), sem enviar áudi
 
 ### Requirement: Chaves de API exclusivamente no backend
 
-O sistema SHALL manter as chaves de API exclusivamente no backend. Nenhum segredo SHALL ir para o aplicativo empacotado (Fedora ou Android) nem para o frontend web. O endereço do backend (`NEXT_PUBLIC_API_URL`) SHALL ser tratado como configuração pública, não como segredo — ele pode ser editado no app, sem recompilar. Se o motor Porcupine for escolhido, a `AccessKey` SHALL NOT ser embutida no aplicativo sem uma decisão própria antes da implementação, porque ela ficaria visível no pacote entregue.
+O sistema SHALL manter as chaves de API exclusivamente no backend. Nenhum segredo SHALL ir para o aplicativo empacotado (Fedora ou Android) nem para o frontend web. O endereço do backend (`NEXT_PUBLIC_API_URL`) SHALL ser tratado como configuração pública, não como segredo — ele pode ser editado no app, sem recompilar. O motor de wake word é o openWakeWord, que não exige chave de licença — nenhuma chave de licença de motor SHALL ser embutida no aplicativo (o Porcupine, que exigiria uma `AccessKey` visível no pacote, está fora por decisão aprovada em 2026-12-10).
 
 #### Scenario: Aplicativo sem segredos
 

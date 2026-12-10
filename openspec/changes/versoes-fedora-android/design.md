@@ -11,7 +11,7 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 **Motores de wake word:**
 
 - **openWakeWord** (github.com/dscripka/openWakeWord, Apache-2.0): detector de palavra de ativação open source. A inferência é um classificador pequeno sobre um extrator de áudio pré-treinado compartilhado: microfone 16 kHz mono → `melspectrogram.onnx` → `embedding_model.onnx` → `<frase>.onnx` → probabilidade → limiar. O modelo da frase tem ~840 KB; os dois extratores são compartilhados por todas as frases. O treino é por áudio sintético: milhares de amostras da frase geradas por TTS (Piper) em várias vozes, velocidades e tons, misturadas com ruído e respostas de impulso de sala (RIR), mais um conjunto grande de negativos (fala e ruído que NÃO é a palavra). O projeto informa treino em menos de uma hora em GPU e suporte a 20+ idiomas, incluindo português (openwakeword.com). A inferência roda 100% no dispositivo, sem conta e sem chave. **Limitações honestas:** o notebook oficial de treino (Colab) é relatado como desatualizado desde 2023 por um repositório comunitário de julho de 2026 (github.com/nibor1896/custom-wakeword-trainer), que oferece um treinador local alternativo — ou seja, o caminho de treino precisa ser validado na implementação, não está garantido; e o serviço de treino em nuvem em openwakeword.com é pago (treina e entrega o `.onnx` em menos de uma hora). No navegador, a inferência roda via ONNX Runtime Web (WASM): existem ports comunitários (`openwakeword-wasm-browser`, `openwakeword-js` no npm) que implementam o pipeline de 3 estágios no cliente — nenhum deles é o pacote oficial do projeto, então a integração é trabalho desta change, com teste. **A qualidade com a palavra "Lili" só se confirma testando** com a voz do Wesley e o ruído da casa: palavra curta (2 sílabas) tende a ter mais falsos positivos que uma frase longa.
-- **Picovoice Porcupine** (picovoice.ai, SDKs no GitHub e no npm): o motor comercial mais estabelecido. SDKs para Web (WASM, `@picovoice/porcupine-web` 4.0.1, junho de 2026), Python, Android, iOS e Linux. A palavra customizada é gerada no Console: digita a frase, escolhe a plataforma e baixa o modelo `.ppn` em segundos — sem treinar nada. A inferência é 100% on-device, mas o motor exige uma `AccessKey` válida na inicialização (a chave é validada ao criar o motor, mesmo offline). **O ponto sensível é o preço — a confirmar no site oficial antes de qualquer decisão.** Fontes de ago–out/2026 (voicute.com, outspoken.cloud) afirmam que o plano gratuito acabou em 30/06/2026, que as chaves gratuitas pararam de funcionar e que não há plano não-comercial previsto; os planos pagos começam em US$ 6.000/ano (Foundation) e US$ 30.000/ano (Enterprise). Por outro lado, a documentação do npm e dos SDKs (atualizada em junho de 2026) ainda diz que a chave é gratuita. As duas coisas não podem ser verdade ao mesmo tempo para um projeto pessoal — a tarefa 0.1 exige a confirmação em console.picovoice.ai / picovoice.ai/pricing antes de decidir. Se o fim do plano gratuito se confirmar, o Porcupine está fora para este projeto. **Risco adicional:** a `AccessKey` é uma chave de licença embutida no aplicativo — no frontend ela ficaria visível no pacote entregue, o que conflita com a regra do projeto de segredos só no backend (ver decisão 8).
+- **Picovoice Porcupine** (picovoice.ai, SDKs no GitHub e no npm): o motor comercial mais estabelecido. SDKs para Web (WASM, `@picovoice/porcupine-web` 4.0.1, junho de 2026), Python, Android, iOS e Linux. A palavra customizada é gerada no Console: digita a frase, escolhe a plataforma e baixa o modelo `.ppn` em segundos — sem treinar nada. A inferência é 100% on-device, mas o motor exige uma `AccessKey` válida na inicialização (a chave é validada ao criar o motor, mesmo offline). **O ponto sensível é o preço — a confirmar no site oficial antes de qualquer decisão.** Fontes de ago–out/2026 (voicute.com, outspoken.cloud) afirmam que o plano gratuito acabou em 30/06/2026, que as chaves gratuitas pararam de funcionar e que não há plano não-comercial previsto; os planos pagos começam em US$ 6.000/ano (Foundation) e US$ 30.000/ano (Enterprise). Por outro lado, a documentação do npm e dos SDKs (atualizada em junho de 2026) ainda diz que a chave é gratuita. As duas coisas não podem ser verdade ao mesmo tempo para um projeto pessoal — a tarefa 0.1 exigia a confirmação em console.picovoice.ai / picovoice.ai/pricing antes de decidir. **Decisão de 2026-12-10: o Porcupine está FORA** — o Wesley pediu o melhor e gratuito, e o preço informado (US$ 6.000/ano) o descarta; a tarefa 0.1 ficou sem efeito e a confirmação no site oficial não é mais necessária nesta change. **Risco adicional:** a `AccessKey` é uma chave de licença embutida no aplicativo — no frontend ela ficaria visível no pacote entregue, o que conflita com a regra do projeto de segredos só no backend (ver decisão 8).
 - **Sherpa-ONNX, keyword spotting** (github.com/k2-fsa/sherpa-onnx, Apache-2.0): runtime open source de fala (reconhecimento, síntese, VAD, detecção de palavra-chave) que roda localmente em Linux, Android, iOS e WebAssembly, com APIs em Python, JavaScript, Kotlin e outras. A detecção de palavra-chave usa um modelo pré-treinado (Zipformer) e **a palavra é informada como texto em tempo de execução — não há treino por frase**. **Limitações honestas:** é detecção por transcrição, não um classificador dedicado à palavra — a precisão para uma palavra curta como "Lili" tende a ser menor (mais falsos positivos e negativos) e o modelo é maior que o do openWakeWord; a cobertura do modelo de palavra-chave para português precisa ser verificada na implementação. É o plano B sem treino: se o treino do openWakeWord provar ser difícil demais, ela detecta "Lili" sem treinar nada.
 
 **Empacotamento:**
@@ -25,7 +25,7 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 
 - **Mesma rede Wi-Fi, pelo IP local do Fedora:** o caminho mais simples em casa. Exige que o backend escute na rede local (hoje só `127.0.0.1`) e que o app aponte para o IP do Fedora. O endereço pode mudar se o roteador trocar o IP — por isso fica num campo de configuração do app, não no código.
 - **Túnel com TLS (Cloudflare Tunnel ou ngrok):** funciona fora de casa e dá um endereço com HTTPS. O ngrok já é usado no projeto para o Colab (a URL muda a cada sessão no plano gratuito); o Cloudflare Tunnel dá um endereço fixo e gratuito, mas exige conta e configuração.
-- **VPN privada (Tailscale):** o celular e o Fedora entram na mesma rede virtual, com endereço estável e sem expor nada na internet. Exige instalar o Tailscale nos dois aparelhos. **Detalhe que decide o formato:** o `getUserMedia` exige contexto seguro — `localhost` é seguro, mas um IP de rede local em HTTP não é. Numa PWA servida por HTTP no IP local, o microfone seria bloqueado; no aplicativo empacotado (Tauri/Capacitor), a webview roda num esquema próprio (`tauri://`, `capacitor://`) que é contexto seguro, então o microfone funciona. É mais um motivo para o aplicativo empacotado ser o caminho, e não só a PWA.
+- **VPN privada (Tailscale):** o celular e o Fedora entram na mesma rede virtual, com endereço estável e sem expor nada na internet. Exige instalar o Tailscale nos dois aparelhos. **Decisão de 2026-12-10 (decisão 9): na v1, só a mesma Wi-Fi** — Tailscale e túnel ficam como evolução futura, fora do escopo desta change. **Detalhe que decide o formato:** o `getUserMedia` exige contexto seguro — `localhost` é seguro, mas um IP de rede local em HTTP não é. Numa PWA servida por HTTP no IP local, o microfone seria bloqueado; no aplicativo empacotado (Tauri/Capacitor), a webview roda num esquema próprio (`tauri://`, `capacitor://`) que é contexto seguro, então o microfone funciona. É mais um motivo para o aplicativo empacotado ser o caminho, e não só a PWA.
 
 ## Goals / Non-Goals
 
@@ -34,7 +34,7 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 - Falar "Lili..." seguido do pedido ativa a assistente nas duas versões novas, sem tocar na tela — com a detecção no dispositivo e o pedido seguindo o fluxo de voz que já existe.
 - A escuta mostra sempre, em texto, se está ligada, ouvindo ou desligada; desligar é um toque só, e desligada ela não escuta nada.
 - A versão Fedora é instalável, aparece na bandeja e abre a mesma interface; como objetivo, sobe o backend sozinha.
-- A versão Android é instalável por APK, mostra a mesma conversa e o mesmo avatar, e alcança o backend do Fedora.
+- A versão Android é instalável por APK, mostra a mesma conversa e o mesmo avatar, e alcança o backend do Fedora só pela Wi-Fi de casa (a v1 só roda dentro de casa, para gravar o vídeo).
 - Nada do que já funciona muda: a versão web no navegador, a conversa, a voz RVC, o avatar e o modo de gravação continuam como estão.
 - Nenhuma gravação é salva e nenhum áudio vai para o backend antes da ativação.
 
@@ -49,19 +49,19 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 
 ## Decisions
 
-### 1. Motor de wake word: openWakeWord (a confirmar por Wesley)
+### 1. Motor de wake word: openWakeWord (decidida por Wesley em 2026-12-10)
 
-**Decisão:** o motor é o **openWakeWord** (Apache-2.0), com o modelo da frase "Lili" treinado por áudio sintético em pt-BR e entregue como arquivo `.onnx` local. O Porcupine só volta à mesa se o plano gratuito for confirmado no site oficial (tarefa 0.1); o Sherpa-ONNX fica como plano B sem treino se o treino do openWakeWord provar ser difícil demais.
+**Decisão:** o motor é o **openWakeWord** (Apache-2.0), com o modelo da frase "Lili" treinado por áudio sintético em pt-BR e entregue como arquivo `.onnx` local. O Porcupine está FORA por decisão de Wesley em 2026-12-10 (ele pediu o melhor e gratuito; as fontes indicam US$ 6.000/ano) e a tarefa 0.1 ficou sem efeito; o Sherpa-ONNX fica como plano B sem treino se o treino do openWakeWord provar ser difícil demais.
 
-**Racional:** é o único motor que é grátis para sempre, sem conta, sem chave e sem assinatura, e que roda nos três lugares que o projeto precisa (Python, navegador via WASM, Android). O Porcupine é tecnicamente o mais pronto, mas o preço informado (US$ 6.000/ano) e a incerteza do plano gratuito o tiram da mesa para um projeto pessoal — e a chave embutida no aplicativo conflitaria com a regra de segredos só no backend. O Sherpa-ONNX não exige treino, mas a precisão para uma palavra curta é provavelmente menor e o modelo é maior. O custo do openWakeWord é o trabalho de treino e validação — trabalho, não dinheiro — e o modelo treinado é um arquivo local, como os outros modelos do projeto.
+**Racional:** é o único motor que é grátis para sempre, sem conta, sem chave e sem assinatura, e que roda nos três lugares que o projeto precisa (Python, navegador via WASM, Android). O Porcupine é tecnicamente o mais pronto, mas o preço informado (US$ 6.000/ano) o tira da mesa para um projeto pessoal — decisão do Wesley em 2026-12-10 — e a chave embutida no aplicativo conflitaria com a regra de segredos só no backend. O Sherpa-ONNX não exige treino, mas a precisão para uma palavra curta é provavelmente menor e o modelo é maior. O custo do openWakeWord é o trabalho de treino e validação — trabalho, não dinheiro — e o modelo treinado é um arquivo local, como os outros modelos do projeto.
 
 **Alternativas consideradas:**
 
-- Porcupine — rejeitado até a confirmação do plano gratuito (ver "Pesquisa de opções"); se o plano gratuito for confirmado, vira a opção mais simples (sem treino) e a decisão volta para o Wesley.
+- Porcupine — rejeitado por decisão de Wesley em 2026-12-10 (gratuito exigido; preço informado US$ 6.000/ano). Não volta à mesa nesta change.
 - Sherpa-ONNX KWS — plano B: sem treino por frase, mas precisão a verificar e modelo maior.
 - Detectar a palavra no servidor — rejeitado: enviaria o áudio do ambiente continuamente para o backend, quebrando a privacidade e gastando banda e bateria.
 
-### 2. Empacotamento: Tauri 2.x, um só shell para as duas versões (a confirmar por Wesley)
+### 2. Empacotamento: Tauri 2.x, um só shell para as duas versões (decidida por Wesley em 2026-12-10)
 
 **Decisão:** as duas versões usam o **Tauri 2.x** como shell: o mesmo aplicativo web (`apps/web`) dentro de um projeto Tauri (`apps/desktop/`), que gera `.rpm` e `.AppImage` no Fedora e `apk`/`aab` no Android. A PWA (manifesto + service worker) entra como complemento barato: deixa o app instalável no navegador desde já. O Capacitor no Android fica como alternativa documentada, não decidida agora.
 
@@ -74,16 +74,16 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 - TWA — rejeitado: é só uma aba do Chrome em tela cheia; não entrega nada além da PWA.
 - Electron — rejeitado: embute um Chromium inteiro por aplicativo (~100 MB) e não tem suporte a Android; o Tauri usa a webview do sistema e cobre as duas plataformas.
 
-### 3. Escuta em dois modos; "app aberto" primeiro, "sempre ouvindo" depois (a confirmar por Wesley)
+### 3. Escuta em dois modos; "sempre ouvindo" desde a primeira versão (decidida por Wesley em 2026-12-10)
 
-**Decisão:** a escuta tem dois modos. **Modo 1 — "app aberto":** a detecção roda enquanto o aplicativo está aberto e visível (vale para PWA, Tauri e Capacitor); é o primeiro marco. **Modo 2 — "sempre ouvindo":** a detecção continua com o aplicativo fechado ou em segundo plano (bandeja no Fedora, serviço em primeiro plano com notificação persistente no Android); é o segundo marco, sobre a mesma base. A recomendação é (a) primeiro e (b) depois; se o Wesley exigir o (b) na primeira versão, a ordem das tasks muda.
+**Decisão:** a escuta tem dois modos, e os dois são v1. **Modo 1 — "app aberto":** a detecção roda enquanto o aplicativo está aberto e visível (vale para PWA, Tauri e Capacitor); é um marco de verificação (tarefas 5.1/5.3), não uma fase anterior ao modo 2. **Modo 2 — "sempre ouvindo":** a detecção continua com o aplicativo fechado ou em segundo plano (bandeja no Fedora, serviço em primeiro plano com notificação persistente no Android); entra desde o início, sobre a mesma base (tarefas 3.2/3.4 e 4.2 são v1). A proposta recomendava (a) primeiro e (b) depois; o Wesley escolheu (b) já na v1.
 
-**Racional:** o modo 1 valida tudo o que é incerto — o motor, a palavra "Lili", o limiar, o fluxo de ativação — sem o trabalho de segundo plano, que é o mais dependente de plataforma (serviço em primeiro plano no Android, captura nativa no Fedora). O modo 2 é a parte "estilo Alexa" do pedido, mas é também a parte que custa bateria, exige permissão de microfone em segundo plano e pode ser morta pelo sistema operacional. Construir o modo 1 primeiro não joga nada fora: o motor, a interface de escuta e o fluxo de ativação são os mesmos nos dois modos; só muda onde o motor roda quando o app não está visível.
+**Racional:** o modo 1 valida tudo o que é incerto — o motor, a palavra "Lili", o limiar, o fluxo de ativação — e o modo 2 é a parte "estilo Alexa" do pedido, que custa bateria, exige permissão de microfone em segundo plano e pode ser morta pelo sistema operacional. Fazer os dois desde a v1 não joga nada fora: o motor, a interface de escuta e o fluxo de ativação são os mesmos nos dois modos; só muda onde o motor roda quando o app não está visível. O modo 1 continua sendo o marco de verificação mais simples — se ele falhar, o problema está no motor ou na palavra, não no segundo plano — mas não atrasa o modo 2.
 
 **Alternativas consideradas:**
 
-- Só "sempre ouvindo", sem o modo 1 — rejeitado: juntaria a incerteza do motor com a incerteza do segundo plano no mesmo marco, e um fracasso num dos dois travaria o outro.
-- Só "app aberto", sem prometer o modo 2 — rejeitado: o pedido do Wesley é explicitamente "assim como é com a Alexa"; o modo 2 fica no roteiro desta change, mesmo que num segundo marco.
+- (a) primeiro, (b) depois — rejeitada: era a recomendação da proposta, mas o Wesley escolheu o (b) já na v1; o modo 1 continua como marco de verificação, não como etapa anterior.
+- Só "app aberto", sem o modo 2 — rejeitado: o pedido do Wesley é explicitamente "assim como é com a Alexa"; o modo 2 é v1 nesta change.
 
 ### 4. Detecção no dispositivo; nada é gravado nem enviado antes da ativação
 
@@ -109,7 +109,7 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 
 ### 6. Interface do motor com Strategy, como os provedores RVC
 
-**Decisão:** novo módulo `apps/web/lib/wake-word.ts` com uma interface `WakeWordEngine` (iniciar, parar, ouvir, evento de detecção) e uma implementação por motor (openWakeWord primeiro). O componente `WakeWordListener` consome a interface e não sabe qual motor está por baixo. Trocar de motor (openWakeWord → Porcupine → Sherpa-ONNX) é trocar a implementação, não a interface nem o fluxo de conversa.
+**Decisão:** novo módulo `apps/web/lib/wake-word.ts` com uma interface `WakeWordEngine` (iniciar, parar, ouvir, evento de detecção) e uma implementação por motor (openWakeWord primeiro). O componente `WakeWordListener` consome a interface e não sabe qual motor está por baixo. Trocar de motor (openWakeWord → Sherpa-ONNX) é trocar a implementação, não a interface nem o fluxo de conversa. O Porcupine está fora por decisão de Wesley em 2026-12-10 (decisão 1).
 
 **Racional:** o projeto já usa Strategy para os provedores de voz e o padrão funcionou (o Colab entrou e saiu sem tocar o resto). O motor de wake word é o ponto mais incerto da change — o treino pode falhar, o plano gratuito pode voltar, o Sherpa pode se sair melhor — e a interface desacoplada é o que permite trocar sem reescrever a escuta.
 
@@ -131,7 +131,7 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 
 ### 8. Nenhum segredo no aplicativo; o endereço do backend é configuração
 
-**Decisão:** nenhum segredo vai para o aplicativo empacotado: chaves de API continuam só no backend (regra do projeto). O endereço do backend (`NEXT_PUBLIC_API_URL`) é configuração pública por versão (Fedora: `http://localhost:8000`; Android: o IP, o túnel ou a VPN — ver decisão 9), editável num campo de configuração do app, sem recompilar. O modelo da palavra (`.onnx` do openWakeWord, ou `.ppn` do Porcupine) é um arquivo local, nunca versionado (`.gitignore`), como o `.glb` e o `.pth`/`.index`. **Atenção:** se o Porcupine for escolhido, a `AccessKey` é uma chave de licença embutida no aplicativo e ficaria visível no pacote entregue — a decisão 1 já a descarta por isso e pelo preço; se ela voltar à mesa, o tratamento da chave precisa de uma decisão própria antes da implementação.
+**Decisão:** nenhum segredo vai para o aplicativo empacotado: chaves de API continuam só no backend (regra do projeto). O endereço do backend (`NEXT_PUBLIC_API_URL`) é configuração pública por versão (Fedora: `http://localhost:8000`; Android: o IP da rede Wi-Fi de casa — ver decisão 9), editável num campo de configuração do app, sem recompilar. O modelo da palavra (`.onnx` do openWakeWord) é um arquivo local, nunca versionado (`.gitignore`), como o `.glb` e o `.pth`/`.index`. O Porcupine está fora por decisão de Wesley em 2026-12-10 (decisão 1), então não há `AccessKey` de licença nesta change.
 
 **Racional:** o aplicativo empacotado é distribuído (APK, `.rpm`) — tudo o que vai nele pode ser lido por quem o recebe. A regra "segredos só no backend" existe para isso. O endereço do backend não é segredo (é só onde o servidor está), então pode ser configuração editável.
 
@@ -140,21 +140,23 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 - Embutir o endereço do backend no código por versão — rejeitado: o IP da rede local muda; recompilar para trocar de endereço é o caminho errado.
 - Versionar o modelo da palavra no repositório — rejeitado: segue a regra dos outros modelos do projeto (nada que seja modelo vai para o repo público); o modelo é gerado e entregue como arquivo local.
 
-### 9. O Android alcança o backend por Wi-Fi primeiro; Tailscale fora de casa (a confirmar por Wesley)
+### 9. O Android alcança o backend só pela Wi-Fi de casa na v1 (decidida por Wesley em 2026-12-10)
 
-**Decisão:** a primeira versão usa a **mesma rede Wi-Fi, pelo IP local do Fedora** (o backend passa a escutar na rede local — o `API_HOST` aceita `0.0.0.0` — e o app Android aponta para o IP do Fedora). Para uso fora de casa, o caminho recomendado é o **Tailscale** (rede virtual privada, endereço estável, sem expor nada). O **túnel com TLS** (Cloudflare Tunnel ou ngrok) fica como alternativa documentada. O endereço é configurável no app (decisão 8). **Limitação honesta:** o Fedora precisa estar ligado e o backend no ar (ou a sessão do Colab ativa) para o Android funcionar — se o Fedora dormir, o celular fica sem cérebro. E o aplicativo empacotado é o que resolve o microfone no Android: a webview é contexto seguro, então o `getUserMedia` funciona; numa PWA servida por HTTP no IP local, seria bloqueado.
+**Decisão:** a primeira versão usa **só a mesma rede Wi-Fi, pelo IP local do Fedora** (o backend passa a escutar na rede local — o `API_HOST` aceita `0.0.0.0` — e o app Android aponta para o IP do Fedora). Sem Tailscale e sem túnel na v1: a v1 só roda dentro de casa, para gravar o vídeo, e o uso fora de casa não é requisito desta change. O Tailscale (rede virtual privada, endereço estável, sem expor nada) e o túnel com TLS (Cloudflare Tunnel ou ngrok) ficam como evolução futura documentada, fora do escopo desta change. O endereço é configurável no app (decisão 8). **Limitação honesta:** o Fedora precisa estar ligado e o backend no ar (ou a sessão do Colab ativa) para o Android funcionar — se o Fedora dormir, o celular fica sem cérebro. E o aplicativo empacotado é o que resolve o microfone no Android: a webview é contexto seguro, então o `getUserMedia` funciona; numa PWA servida por HTTP no IP local, seria bloqueado.
 
-**Racional:** a Wi-Fi é o caminho mais simples em casa e não exige conta em nada. O Tailscale é o mais seguro e estável fora de casa, sem depender de URL que muda. O túnel é o meio-termo, mas o ngrok gratuito muda a URL a cada sessão (o projeto já vive isso com o Colab) e o Cloudflare Tunnel exige conta e configuração.
+**Racional:** a Wi-Fi é o caminho mais simples em casa e não exige conta em nada — e é o único que a v1 precisa, porque o escopo decidido é só dentro de casa, para gravar o vídeo. O Tailscale é o mais seguro e estável fora de casa, sem depender de URL que muda; o túnel é o meio-termo, mas o ngrok gratuito muda a URL a cada sessão (o projeto já vive isso com o Colab) e o Cloudflare Tunnel exige conta e configuração. Os dois ficam para depois, se o uso fora de casa for pedido.
 
 **Alternativas consideradas:**
 
-- Só túnel (ngrok) — rejeitado como principal: a URL muda a cada sessão no plano gratuito e o Wesley teria que reconfigurar o app toda vez.
-- Só Tailscale — rejeitado como principal: exige instalar e configurar VPN nos dois aparelhos antes do primeiro teste; a Wi-Fi valida o fluxo inteiro sem isso.
+- Só túnel (ngrok) — rejeitado como caminho da v1: a URL muda a cada sessão no plano gratuito e o Wesley teria que reconfigurar o app toda vez; fica como evolução futura documentada.
+- Só Tailscale — rejeitado como caminho da v1: exige instalar e configurar VPN nos dois aparelhos antes do primeiro teste; a Wi-Fi valida o fluxo inteiro sem isso. Fica como evolução futura documentada.
 - Expor o backend direto na internet — rejeitado: o backend não tem autenticação e expor a porta seria abrir o LLM e a chave da OpenAI para a internet.
 
-### 10. O app Fedora sobe o backend sozinho como objetivo; manual como fallback (a confirmar por Wesley)
+### 10. O app Fedora sobe o backend sozinho como objetivo; manual como fallback aceitável (decidida por Wesley em 2026-12-10)
 
-**Decisão:** o objetivo é o aplicativo Fedora iniciar o backend como binário acompanhante do Tauri (`sidecar`): ao abrir o app, ele sobe o uvicorn com o Python do ambiente do Applio, com as variáveis do `.env` de `apps/api`, e desliga junto ao fechar. Se o acompanhante travar ou não estiver configurado, o app continua funcionando com o backend iniciado manualmente como hoje (dois comandos) — o fallback é o fluxo atual, sem mudança. A recomendação é o acompanhante como objetivo e o manual como fallback da primeira versão.
+**Decisão:** o objetivo é o aplicativo Fedora iniciar o backend como binário acompanhante do Tauri (`sidecar`): ao abrir o app, ele sobe o uvicorn com o Python do ambiente do Applio, com as variáveis do `.env` de `apps/api`, e desliga junto ao fechar. Se o acompanhante travar ou não estiver configurado, o app continua funcionando com o backend iniciado manualmente como hoje (dois comandos) — o fallback é o fluxo atual, sem mudança. Decidido por Wesley em 2026-12-10: o acompanhante é objetivo, não obrigação da v1 — sem overengineering, porque o objetivo é só gravar o vídeo e o backend manual é fallback aceitável.
+
+**Racional:** um aplicativo de desktop que exige dois terminais antes de abrir não é um aplicativo — é o fluxo de desenvolvimento. O acompanhante é o que faz a versão Fedora parecer pronta. Mas o backend depende do ambiente do Applio (o Python do venv, o `RVC_APPLIO_PATH`, o `.env`), que é o ponto mais frágil do projeto — se o acompanhante falhar, o usuário precisa do caminho manual funcionando, que já existe e já foi verificado. E como a v1 é só para gravar o vídeo em casa, não vale gastar o esforço da change endurecendo o acompanhante além do objetivo: o manual cobre o que faltar.
 
 **Racional:** um aplicativo de desktop que exige dois terminais antes de abrir não é um aplicativo — é o fluxo de desenvolvimento. O acompanhante é o que faz a versão Fedora parecer pronta. Mas o backend depende do ambiente do Applio (o Python do venv, o `RVC_APPLIO_PATH`, o `.env`), que é o ponto mais frágil do projeto — se o acompanhante falhar, o usuário precisa do caminho manual funcionando, que já existe e já foi verificado.
 
@@ -164,9 +166,9 @@ Fontes consultadas por busca na web. Os fatos de preço e disponibilidade mudam 
 - Embutir o backend no aplicativo (Python dentro do Tauri) — rejeitado: o backend é um serviço FastAPI com o Applio; embutir o interpretador e o ambiente no pacote é outro projeto.
 - Serviço do sistema (systemd) no Fedora — alternativa válida, mas fora desta change: exige instalar um unit no sistema do Wesley e foge do escopo do aplicativo; fica como evolução documentada.
 
-### 11. A palavra é "Lili"; a frase mais longa é o fallback de falsos positivos (decisão no teste)
+### 11. A palavra é só "Lili"; a frase mais longa é o fallback de falsos positivos (ponto de partida decidido por Wesley em 2026-12-10; decisão final no teste)
 
-**Decisão:** a palavra de ativação é **"Lili"**, como pedido. Se no teste com a voz do Wesley os falsos positivos forem altos (a palavra é curta e parecida com "ali"), o fallback é uma frase mais longa — "Oi, Lili" ou "Ei, Lili" — retreinada no mesmo motor. A decisão final é no teste, com números (taxa de falsos positivos por hora e de acertos), não agora.
+**Decisão:** a palavra de ativação é **só "Lili"** como ponto de partida, como pedido — "Oi, Lili" não é ponto de partida. Se no teste com a voz do Wesley os falsos positivos forem altos (a palavra é curta e parecida com "ali"), o fallback é uma frase mais longa — "Oi, Lili" ou "Ei, Lili" — retreinada no mesmo motor. A decisão final é no teste, com números (taxa de falsos positivos por hora e de acertos), não agora.
 
 **Racional:** o pedido é "Lili", e trocar a palavra sem testar seria desistir antes de medir. Mas palavra curta tem mais falsos positivos por construção — o plano B precisa existir antes do teste, para o resultado ruim ter para onde ir.
 
@@ -182,7 +184,7 @@ Microfone (aparelho)
   │ 16 kHz mono, janelas curtas, descartadas após o uso
   ▼
 WakeWordEngine (on-device)          ← lib/wake-word.ts (Strategy)
-  │ openWakeWord (.onnx, WASM/Python) | Porcupine (.ppn) | Sherpa-ONNX
+  │ openWakeWord (.onnx, WASM/Python) | Sherpa-ONNX (plano B)
   │ evento: "Lili" detectada (com limiar configurável)
   ▼
 WakeWordListener (estados)          ← components/WakeWordListener.tsx

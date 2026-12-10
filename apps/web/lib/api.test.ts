@@ -25,6 +25,7 @@ function jsonResponse(
 
 describe("api do backend de conversa", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
   });
 
@@ -152,5 +153,16 @@ describe("api do backend de conversa", () => {
       jsonResponse({ detail: "Voz indisponível." }, 503),
     );
     await expect(synthesizeSpeech("Olá")).rejects.toThrow("Voz indisponível.");
+  });
+
+  it("usa o endereço do backend configurado na interface", async () => {
+    const { setApiBaseUrl } = await import("./config");
+    setApiBaseUrl("http://192.168.1.10:8000");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ reply: "Olá!" }));
+    await sendChatMessage([], "Oi");
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "http://192.168.1.10:8000/chat",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });

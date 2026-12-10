@@ -12,6 +12,16 @@ apps/web/.next/
 apps/web/out/
 apps/web/build/
 apps/api/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/android/app/build/
+apps/desktop/src-tauri/gen/android/app/.cxx/
+apps/desktop/src-tauri/gen/android/.gradle/
+apps/desktop/src-tauri/gen/android/local.properties
+# Cópia gerada pelo build Android do Tauri (`bundle.resources` de
+# `apps/desktop/src-tauri/tauri.conf.json` copia `apps/api/` para cá
+# a cada build) — é duplicata de `apps/api/`, não código-fonte; o
+# build a regenera. Não versionar.
+apps/desktop/src-tauri/gen/android/app/src/main/assets/
 *.tsbuildinfo
 
 # Variáveis de ambiente e credenciais — NUNCA versionar valores reais
@@ -27,6 +37,12 @@ credentials.json
 # Modelos de voz RVC (Applio) — nunca versionar nem publicar
 *.pth
 *.index
+
+# Modelos de wake word (openWakeWord) — nunca versionar nem publicar
+*.onnx
+
+# Artefatos do ONNX Runtime Web copiados na instalação (scripts/copy-ort-wasm.mjs)
+apps/web/public/ort/
 
 # Modelos 3D do avatar (gerados externamente; fotos e .glb da Lili
 # nunca entram no repo público)

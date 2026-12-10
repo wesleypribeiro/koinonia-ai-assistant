@@ -50,7 +50,7 @@ O sistema SHALL ter uma versão Android instalável por APK próprio (sem Play S
 
 ### Requirement: Android alcança o backend por endereço configurável
 
-A versão Android SHALL alcançar o backend do Fedora pelo endereço configurado no app (mesma rede Wi-Fi pelo IP local, Tailscale ou túnel — ver spec `ativacao-por-voz` para a escuta). O endereço SHALL ser editável num campo de configuração do app, sem recompilar. O padrão SHALL continuar `http://localhost:8000` (Fedora). O backend SHALL escutar na rede local quando o caminho for a Wi-Fi (`API_HOST` aceita `0.0.0.0`).
+A versão Android SHALL alcançar o backend do Fedora pelo endereço configurado no app (mesma rede Wi-Fi pelo IP local — decisão aprovada em 2026-12-10: só dentro de casa, sem Tailscale e sem túnel na v1). O endereço SHALL ser editável num campo de configuração do app, sem recompilar. O padrão SHALL continuar `http://localhost:8000` (Fedora). O backend SHALL escutar na rede local quando o caminho for a Wi-Fi (`API_HOST` aceita `0.0.0.0`).
 
 #### Scenario: Android na mesma Wi-Fi
 
@@ -59,7 +59,7 @@ A versão Android SHALL alcançar o backend do Fedora pelo endereço configurado
 
 #### Scenario: Endereço do backend trocado sem recompilar
 
-- **WHEN** o endereço do backend muda (IP novo, Tailscale ou túnel)
+- **WHEN** o endereço do backend muda (IP novo da rede local)
 - **THEN** o usuário troca o endereço no campo de configuração do app e a conversa volta a funcionar, sem reinstalar
 
 ### Requirement: Serviço em primeiro plano no Android para o "sempre ouvindo"

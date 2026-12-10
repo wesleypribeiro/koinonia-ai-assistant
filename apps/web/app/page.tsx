@@ -2,11 +2,11 @@
 
 import { useCallback, useState } from "react";
 import ChatConversation from "@/components/ChatConversation";
+import BackendUrlSettings from "@/components/BackendUrlSettings";
 import FullscreenToggle from "@/components/FullscreenToggle";
 import ProviderStatus from "@/components/ProviderStatus";
 import RecordingToggle from "@/components/RecordingToggle";
 import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
-import { config } from "@/lib/config";
 
 /**
  * Página inicial — console JARVIS (change jarvis-interface).
@@ -72,11 +72,7 @@ export default function Home() {
       </header>
       {!recording && <ProviderStatus />}
       <ChatConversation recording={recording} />
-      {!recording && (
-        <footer className="w-full max-w-2xl text-center text-xs text-slate-400">
-          Backend: <code>{config.NEXT_PUBLIC_API_URL}</code>
-        </footer>
-      )}
+      {!recording && <BackendUrlSettings />}
     </main>
   );
 }

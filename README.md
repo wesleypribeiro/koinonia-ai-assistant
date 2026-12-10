@@ -2,15 +2,15 @@
 
 Assistente pessoal de inteligência artificial com voz personalizada, treinada com um modelo RVC no Applio. O objetivo inicial é produzir um Reels para as redes sociais da Koinonia Dev, demonstrando capacidades de desenvolvimento de software e inteligência artificial.
 
-> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, arquivada em 2026-12-08) **+ seleção de provedor de voz** (change OpenSpec `voice-provider-selection`, arquivada em 2026-12-08) **+ interface JARVIS** (change OpenSpec `jarvis-interface`, arquivada em 2026-12-09) **+ modo de gravação para o Reels** (change OpenSpec `reels-recording`, implementada em 2026-12-09, aguardando verificação num navegador real e no celular) **+ provedor RVC no Colab** (change OpenSpec `rvc-provider-colab`, implementada em 2026-12-09, aguardando verificação com o Colab real) **+ avatar 3D da Lili e renome para Lili AI** (change OpenSpec `avatar-lili`, implementada em 2026-12-09, aguardando verificação num navegador real). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. A página inicial é um console escuro estilo JARVIS com o avatar 3D da Lili que reage ao áudio real (com fallback para a esfera animada quando o modelo não está disponível), faixa de status do provedor (nome, modelo carregado e disponibilidade), histórico da sessão visível e modo tela cheia; as respostas longas são reproduzidas em trechos por frase, com indicadores de latência, e a conversão RVC é segmentada no backend. Verificação de ponta a ponta com o modelo real concluída no Fedora em 2026-12-08 (ver "Voz personalizada (RVC local)"). O modo de gravação para o Reels está descrito na seção "Modo de gravação (Reels)" abaixo.
+> Estado atual: **núcleo de conversa por voz e texto** (change OpenSpec `voice-conversation-core`, sobre a fundação `project-foundation`, já arquivada) **+ provedor RVC local** (change OpenSpec `rvc-provider-local`, arquivada em 2026-12-08) **+ seleção de provedor de voz** (change OpenSpec `voice-provider-selection`, arquivada em 2026-12-08) **+ interface JARVIS** (change OpenSpec `jarvis-interface`, arquivada em 2026-12-09) **+ modo de gravação para o Reels** (change OpenSpec `reels-recording`, implementada em 2026-12-09, aguardando verificação num navegador real e no celular) **+ provedor RVC no Colab** (change OpenSpec `rvc-provider-colab`, implementada em 2026-12-09, aguardando verificação com o Colab real) **+ avatar 3D da Lili e renome para Lili AI** (change OpenSpec `avatar-lili`, implementada em 2026-12-09, aguardando verificação num navegador real) **+ ativação por voz "Lili", PWA e versões Tauri Fedora e Android** (change OpenSpec `versoes-fedora-android`, implementada em 2026-12-10, aguardando o modelo da palavra treinado e verificação em aparelho real). Funciona: conversa por texto com o LLM, transcrição de voz (Whisper API) e síntese de fala em português brasileiro (Edge TTS), com histórico durante a sessão. Quando o modelo RVC está configurado, o áudio da síntese é convertido com a voz personalizada; sem modelo, a síntese original continua audível. A página inicial é um console escuro estilo JARVIS com o avatar 3D da Lili que reage ao áudio real (com fallback para a esfera animada quando o modelo não está disponível), faixa de status do provedor (nome, modelo carregado e disponibilidade), histórico da sessão visível e modo tela cheia; as respostas longas são reproduzidas em trechos por frase, com indicadores de latência, e a conversão RVC é segmentada no backend. Verificação de ponta a ponta com o modelo real concluída no Fedora em 2026-12-08 (ver "Voz personalizada (RVC local)"). O modo de gravação para o Reels está descrito na seção "Modo de gravação (Reels)" abaixo. A ativação por voz e a PWA estão descritas nas seções "Ativação por voz ('Lili')" e "Aplicativo instalável (PWA)" abaixo.
 
 ## Pré-requisitos
 
 | Ferramenta | Versão usada nesta fundação |
-| --- | --- |
-| Node.js | 24.22.1 |
-| npm | 10.9.4 |
-| Python | 3.12.3 |
+| ---------- | --------------------------- |
+| Node.js    | 24.22.1                     |
+| npm        | 10.9.4                      |
+| Python     | 3.12.3                      |
 
 ## Instalação
 
@@ -34,37 +34,38 @@ cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
 ```
 
-| Variável | Onde | Obrigatória | Descrição |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `apps/web` | Não (padrão: `http://localhost:8000`) | URL base do backend |
-| `APP_ENV` | `apps/api` | Sim (`development` \| `test` \| `production`) | Ambiente de execução |
-| `API_HOST` | `apps/api` | Não (padrão: `127.0.0.1`) | Host do backend |
-| `API_PORT` | `apps/api` | Não (padrão: `8000`) | Porta do backend |
-| `LOG_LEVEL` | `apps/api` | Não (padrão: `info`) | Nível de log |
-| `OPENAI_API_KEY` | `apps/api` | Sim, para conversar (sem ela, o serviço sobe, mas `POST /chat` e `POST /transcribe` respondem HTTP 503) | Chave da OpenAI API (LLM + Whisper), somente no backend |
-| `OPENAI_MODEL` | `apps/api` | Não (padrão: `gpt-4o-mini`) | Modelo do LLM |
-| `OPENAI_TRANSCRIBE_MODEL` | `apps/api` | Não (padrão: `whisper-1`) | Modelo de transcrição |
-| `SYSTEM_PROMPT` | `apps/api` | Não (padrão: Lili, assistente pessoal da Koinonia Dev, em pt-BR — ver `apps/api/app/config.py`) | Personalidade da assistente |
-| `TTS_VOICE` | `apps/api` | Não (padrão: `pt-BR-FranciscaNeural`) | Voz do Edge TTS (pt-BR) |
-| `MAX_AUDIO_BYTES` | `apps/api` | Não (padrão: `10485760`, 10 MB) | Tamanho máximo do áudio de transcrição |
-| `MAX_HISTORY_MESSAGES` | `apps/api` | Não (padrão: `40`) | Máximo de mensagens de histórico por requisição de chat |
-| `MAX_CHAT_MESSAGE_CHARS` | `apps/api` | Não (padrão: `4000`) | Tamanho máximo de uma mensagem de chat |
-| `MAX_SYNTHESIS_CHARS` | `apps/api` | Não (padrão: `5000`) | Tamanho máximo do texto de síntese |
-| `RVC_MODEL_PATH` | `apps/api` | Não (sem ele, o RVC fica indisponível) | Caminho do arquivo `.pth` do modelo RVC autorizado, fora do repositório |
-| `RVC_INDEX_PATH` | `apps/api` | Não (sem ele, o RVC fica indisponível) | Caminho do arquivo `.index` do modelo RVC autorizado, fora do repositório |
-| `RVC_APPLIO_PATH` | `apps/api` | Não (obrigatório para converter) | Diretório do código-fonte do Applio (o que contém `rvc/infer/infer.py`) |
-| `RVC_F0_METHOD` | `apps/api` | Não (padrão: `rmvpe`) | Método de extração de F0 (`pm`, `harvest`, `dio`, `crepe`, `rmvpe`, `fcpe`, `rmvpe+`) |
-| `RVC_PITCH_SHIFT` | `apps/api` | Não (padrão: `0`) | Transposição em semitons (-12 a 12) |
-| `RVC_INDEX_RATE` | `apps/api` | Não (padrão: `0.75`) | Taxa de uso do índice (0.0 a 1.0) |
-| `RVC_RMS_MIX_RATE` | `apps/api` | Não (padrão: `1`) | Taxa de mistura RMS — `volume_envelope` do Applio (0.0 a 1.0) |
-| `RVC_PROTECT` | `apps/api` | Não (padrão: `0.5`) | Proteção de consoantes sonoras (0.0 a 0.5) |
-| `RVC_FILTER_RADIUS` | `apps/api` | Não (padrão: `3`) | Raio do filtro de suavização (0 a 7) |
-| `RVC_SEGMENT_SECONDS` | `apps/api` | Não (padrão: `10`, válido de 1 a 60) | Duração máxima de cada segmento da conversão RVC, em segundos; áudios longos são divididos em trechos antes da conversão e concatenados depois |
-| `RVC_PROVIDER` | `apps/api` | Não (padrão: `rvc-local`) | Provedor principal de conversão RVC: `rvc-local` ou `rvc-colab`; o outro vira o fallback automático |
-| `RVC_COLAB_ENDPOINT_URL` | `apps/api` | Não | URL completa do endpoint de conversão do notebook no Colab, informada manualmente a cada sessão; sem ela, o provedor Colab fica indisponível |
-| `RVC_COLAB_TOKEN` | `apps/api` | Não | Token Bearer opcional do endpoint do Colab (nunca versionado) |
-| `RVC_COLAB_MODEL_NAME` | `apps/api` | Não | Nome do modelo em execução no Colab, só para exibição no `/health` e na faixa de status |
-| `RVC_COLAB_TIMEOUT_SECONDS` | `apps/api` | Não (padrão: `60`, válido de 5 a 300) | Timeout de cada chamada HTTP ao endpoint do Colab, em segundos |
+| Variável                          | Onde       | Obrigatória                                                                                             | Descrição                                                                                                                                      |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`             | `apps/web` | Não (padrão: `http://localhost:8000`)                                                                   | URL base do backend — pode ser trocada na interface sem recompilar (ver "Endereço do backend")                                                 |
+| `NEXT_PUBLIC_WAKE_WORD_MODEL_URL` | `apps/web` | Não (padrão: `/wake-word`)                                                                              | Caminho base dos modelos `.onnx` da escuta por voz                                                                                             |
+| `APP_ENV`                         | `apps/api` | Sim (`development` \| `test` \| `production`)                                                           | Ambiente de execução                                                                                                                           |
+| `API_HOST`                        | `apps/api` | Não (padrão: `127.0.0.1`)                                                                               | Host do backend                                                                                                                                |
+| `API_PORT`                        | `apps/api` | Não (padrão: `8000`)                                                                                    | Porta do backend                                                                                                                               |
+| `LOG_LEVEL`                       | `apps/api` | Não (padrão: `info`)                                                                                    | Nível de log                                                                                                                                   |
+| `OPENAI_API_KEY`                  | `apps/api` | Sim, para conversar (sem ela, o serviço sobe, mas `POST /chat` e `POST /transcribe` respondem HTTP 503) | Chave da OpenAI API (LLM + Whisper), somente no backend                                                                                        |
+| `OPENAI_MODEL`                    | `apps/api` | Não (padrão: `gpt-4o-mini`)                                                                             | Modelo do LLM                                                                                                                                  |
+| `OPENAI_TRANSCRIBE_MODEL`         | `apps/api` | Não (padrão: `whisper-1`)                                                                               | Modelo de transcrição                                                                                                                          |
+| `SYSTEM_PROMPT`                   | `apps/api` | Não (padrão: Lili, assistente pessoal da Koinonia Dev, em pt-BR — ver `apps/api/app/config.py`)         | Personalidade da assistente                                                                                                                    |
+| `TTS_VOICE`                       | `apps/api` | Não (padrão: `pt-BR-FranciscaNeural`)                                                                   | Voz do Edge TTS (pt-BR)                                                                                                                        |
+| `MAX_AUDIO_BYTES`                 | `apps/api` | Não (padrão: `10485760`, 10 MB)                                                                         | Tamanho máximo do áudio de transcrição                                                                                                         |
+| `MAX_HISTORY_MESSAGES`            | `apps/api` | Não (padrão: `40`)                                                                                      | Máximo de mensagens de histórico por requisição de chat                                                                                        |
+| `MAX_CHAT_MESSAGE_CHARS`          | `apps/api` | Não (padrão: `4000`)                                                                                    | Tamanho máximo de uma mensagem de chat                                                                                                         |
+| `MAX_SYNTHESIS_CHARS`             | `apps/api` | Não (padrão: `5000`)                                                                                    | Tamanho máximo do texto de síntese                                                                                                             |
+| `RVC_MODEL_PATH`                  | `apps/api` | Não (sem ele, o RVC fica indisponível)                                                                  | Caminho do arquivo `.pth` do modelo RVC autorizado, fora do repositório                                                                        |
+| `RVC_INDEX_PATH`                  | `apps/api` | Não (sem ele, o RVC fica indisponível)                                                                  | Caminho do arquivo `.index` do modelo RVC autorizado, fora do repositório                                                                      |
+| `RVC_APPLIO_PATH`                 | `apps/api` | Não (obrigatório para converter)                                                                        | Diretório do código-fonte do Applio (o que contém `rvc/infer/infer.py`)                                                                        |
+| `RVC_F0_METHOD`                   | `apps/api` | Não (padrão: `rmvpe`)                                                                                   | Método de extração de F0 (`pm`, `harvest`, `dio`, `crepe`, `rmvpe`, `fcpe`, `rmvpe+`)                                                          |
+| `RVC_PITCH_SHIFT`                 | `apps/api` | Não (padrão: `0`)                                                                                       | Transposição em semitons (-12 a 12)                                                                                                            |
+| `RVC_INDEX_RATE`                  | `apps/api` | Não (padrão: `0.75`)                                                                                    | Taxa de uso do índice (0.0 a 1.0)                                                                                                              |
+| `RVC_RMS_MIX_RATE`                | `apps/api` | Não (padrão: `1`)                                                                                       | Taxa de mistura RMS — `volume_envelope` do Applio (0.0 a 1.0)                                                                                  |
+| `RVC_PROTECT`                     | `apps/api` | Não (padrão: `0.5`)                                                                                     | Proteção de consoantes sonoras (0.0 a 0.5)                                                                                                     |
+| `RVC_FILTER_RADIUS`               | `apps/api` | Não (padrão: `3`)                                                                                       | Raio do filtro de suavização (0 a 7)                                                                                                           |
+| `RVC_SEGMENT_SECONDS`             | `apps/api` | Não (padrão: `10`, válido de 1 a 60)                                                                    | Duração máxima de cada segmento da conversão RVC, em segundos; áudios longos são divididos em trechos antes da conversão e concatenados depois |
+| `RVC_PROVIDER`                    | `apps/api` | Não (padrão: `rvc-local`)                                                                               | Provedor principal de conversão RVC: `rvc-local` ou `rvc-colab`; o outro vira o fallback automático                                            |
+| `RVC_COLAB_ENDPOINT_URL`          | `apps/api` | Não                                                                                                     | URL completa do endpoint de conversão do notebook no Colab, informada manualmente a cada sessão; sem ela, o provedor Colab fica indisponível   |
+| `RVC_COLAB_TOKEN`                 | `apps/api` | Não                                                                                                     | Token Bearer opcional do endpoint do Colab (nunca versionado)                                                                                  |
+| `RVC_COLAB_MODEL_NAME`            | `apps/api` | Não                                                                                                     | Nome do modelo em execução no Colab, só para exibição no `/health` e na faixa de status                                                        |
+| `RVC_COLAB_TIMEOUT_SECONDS`       | `apps/api` | Não (padrão: `60`, válido de 5 a 300)                                                                   | Timeout de cada chamada HTTP ao endpoint do Colab, em segundos                                                                                 |
 
 Sem `APP_ENV`, o backend não inicia e falha com `RuntimeError` identificando a variável ausente. Valores de parâmetros RVC fora do intervalo também falham na inicialização com `RuntimeError` explícito.
 
@@ -117,6 +118,42 @@ A página inicial é um console escuro estilo JARVIS (change `jarvis-interface`)
 
 **Verificação (tarefa 2.1, concluída em 2026-12-09 no navegador real):** faixa de status com provedor `rvc-local` e modelo `Eric_Cartman_PTBR` disponível; conversa por texto e por voz funcionando de ponta a ponta; histórico visível com rolagem; esfera reagindo ao áudio; sincronização texto/áudio com resposta longa (texto revelado frase a frase junto com a voz).
 
+## Ativação por voz ("Lili")
+
+O console tem escuta por palavra de ativação (change `versoes-fedora-android`, tarefas 1.1–1.6): com a escuta ligada, dizer **"Lili"** seguido do pedido ativa a assistente sem tocar na tela, como a Alexa. A detecção roda **no dispositivo**, com o motor openWakeWord (Apache-2.0) via ONNX Runtime Web (WASM): microfone a 16 kHz mono → `melspectrogram.onnx` → `embedding_model.onnx` → `lili.onnx` → pontuação; acima do limiar (padrão `0.5`), a palavra foi detectada e a gravação por voz existente começa (gravar → `/transcribe` → `/chat` → `/synthesize` → tocar por trechos, com o texto sincronizado). O áudio anterior à ativação nunca é enviado — e, se nada for dito em ~8 s após a ativação, a gravação é descartada sem chamar o backend e a escuta volta a ouvir.
+
+**Estados da escuta** (sempre em texto, anunciados por `role="status"`): `Ouvindo por "Lili…"` (escutando a palavra) | `Ouvindo você…` (palavra detectada, captando o pedido) | `Conversando…` (fluxo de conversa em andamento) | `Escuta desligada`. A detecção é pausada enquanto a assistente fala e durante a conversa, para a voz dela não reativar a escuta. O botão **"Ligar escuta" / "Desligar escuta"** liga e desliga a escuta; desligada, o microfone é liberado e nada é detectado. Com `prefers-reduced-motion`, a escuta funciona igual — o indicador é texto, não animação.
+
+**Privacidade:** o microfone fica aberto durante a escuta, mas o áudio é processado em trechos curtos de 80 ms e descartado em seguida. Nenhuma gravação é salva em disco e nada é enviado ao backend antes da ativação. A permissão de microfone é explícita (só ao ligar a escuta) e revogável (desligar a escuta ou revogar a permissão no navegador). Nenhum segredo vai para o app: o endereço do backend é configuração pública (ver abaixo) e os modelos são arquivos locais.
+
+**Modelo da palavra (pré-requisito):** os dois extratores compartilhados já estão em `apps/web/public/wake-word/` (`melspectrogram.onnx` e `embedding_model.onnx`, v0.5.1 do openWakeWord, baixados do GitHub oficial e verificados por SHA-256 — ver `apps/web/public/wake-word/README.md` e `apps/web/scripts/fetch-wake-word-models.mjs`). O modelo da palavra **`lili.onnx` ainda não existe** e precisa ser treinado (tarefa 0.2 da change): treinar com vozes sintéticas em pt-BR (Piper) como positivos, salvar como `apps/web/public/wake-word/lili.onnx` e ajustar o limiar com a voz do Wesley e o ruído da casa. **Sem o `lili.onnx`, o motor fica indisponível, a escuta fica desligada e o app funciona como hoje** (botão e texto) — sem erro na tela; ao tentar ligar a escuta, a interface mostra o motivo. Os modelos `.onnx` nunca entram no repositório (`.gitignore` ignora `*.onnx`). O caminho dos modelos é configurável por `NEXT_PUBLIC_WAKE_WORD_MODEL_URL` (padrão `/wake-word`). A latência medida com os extratores reais nesta VM (ONNX Runtime Web, 1 thread, áudio sintético): ~6,9 ms por trecho de 80 ms aquecido (melspec + embedding); a primeira pontuação do classificador só existe após ~2,6 s de áudio (76 quadros mel + 16 embeddings de contexto) — comportamento do modelo, não defeito.
+
+**Logs no console do navegador:** `[WakeWord] escuta ligada (palavra "Lili", limiar 0.5)` ao ligar; `[WakeWord] "Lili" detectada (pontuação 0.87, limiar 0.5)` ao detectar; `[WakeWord] detecção pausada` / `[WakeWord] detecção retomada` durante a conversa; `[WakeWord] escuta desligada` ao desligar; `[WakeWord] motor indisponível: …` com o motivo (ex.: modelo da palavra ausente).
+
+**Verificação (tarefa 5.5): pendente** — dizer "Lili, ..." com o app aberto no navegador do Fedora e confirmar a ativação, os falsos positivos/negativos e o desligamento total do microfone.
+
+## Endereço do backend
+
+O rodapé do console mostra o endereço do backend em uso e o link **"Configurar endereço do backend"** abre o campo para trocá-lo sem recompilar: digite a URL completa (ex.: `http://192.168.1.10:8000`, o IP do Fedora na mesma Wi-Fi) e salve. O valor fica no `localStorage` deste navegador e passa a valer nas próximas chamadas (`/chat`, `/transcribe`, `/synthesize`, `/health`); limpar o campo restaura o padrão (`NEXT_PUBLIC_API_URL`, em geral `http://localhost:8000`). É o que a versão Android usa para alcançar o backend do Fedora (change `versoes-fedora-android`).
+
+## Aplicativo instalável (PWA)
+
+O app é instalável no navegador (change `versoes-fedora-android`, tarefa 2.1): manifesto em `apps/web/public/manifest.webmanifest` e service worker em `apps/web/public/sw.js` (cache offline só da interface; as chamadas ao backend nunca são cacheadas). No Chrome/Edge (Fedora) e no Android, use "Instalar app" no menu do navegador para ter o ícone na tela inicial. **Limitação documentada, não defeito: a escuta por voz NÃO funciona com o app fechado** — o service worker não captura microfone e a página escondida é congelada pelo navegador. Com o app aberto e visível, a escuta funciona normalmente. A escuta em segundo plano ("sempre ouvindo") usa o aplicativo Tauri (bandeja no Fedora, serviço em primeiro plano no Android) — ver a seção "Versões Fedora e Android (Tauri)" abaixo.
+
+## Versões Fedora e Android (Tauri)
+
+O mesmo app web empacotado como aplicativo instalável (change `versoes-fedora-android`, tarefas 3.1–3.4 e 4.1–4.4), com o shell Tauri 2.x em `apps/desktop/`:
+
+- **Fedora (desktop):** `cargo tauri build` em `apps/desktop/src-tauri` gera `.rpm` e `.AppImage` (em `target/release/bundle/`). O app minimiza para a bandeja (menu: Abrir / Ligar-Desligar escuta / Sair) e continua ouvindo com a janela fechada — a detecção roda na webview oculta. Ao abrir, o app sobe o backend sozinho como acompanhante (`sidecar`): o uvicorn com o Python do ambiente do Applio e o `.env` de `apps/api`; se o acompanhante falhar, o app avisa e continua funcionando com o backend manual (dois comandos, como hoje). O `.env` nunca vai para o pacote.
+- **Android (celular):** `cargo tauri android build --target aarch64 --apk` gera o APK (instalação própria, sem Play Store). A escuta em segundo plano usa um serviço em primeiro plano do tipo microfone, com notificação persistente ("Ouvindo por 'Lili...'") — o serviço segura o processo vivo; a detecção continua na webview. O sistema pode matar o serviço sob pressão de memória; a bateria é afetada.
+- **Backend na mesma Wi-Fi:** o Android alcança o backend do Fedora só pela rede local (decisão aprovada: só dentro de casa, para gravar o vídeo). No `apps/api/.env`, `API_HOST=0.0.0.0` (o padrão continua `127.0.0.1`); no app, configure o endereço com o IP do Fedora em "Configurar endereço do backend". O backend aceita as origens do Tauri no CORS (`tauri://localhost` no desktop, `https://tauri.localhost` no Android) — sem elas o navegador bloquearia as respostas mesmo com HTTP 200.
+- **Build do frontend:** o Tauri empacota arquivos estáticos: `apps/desktop/scripts/build-frontend.sh` roda `next build` com `TAURI_BUILD=1`, que liga a exportação estática (`output: "export"` em `apps/web/next.config.ts`, com `cacheComponents`/`partialPrefetching` desligados só nesse build — ainda não suportados com exportação estática) e exige `apps/web/out/index.html`. O build web normal (`npm run build`) não muda.
+- **Pré-requisitos de build:** Rust + `cargo-tauri` 2.x, `webkit2gtk 4.1` (Fedora); para o Android, JDK 17 + Android SDK (API 36; a 37 ainda não existe no repositório do Google em 2026-12-10) + NDK 28.x + `rustup target add aarch64-linux-android`. O APK release precisa ser assinado com chave local (`key.properties`, nunca versionar).
+
+**Limitações honestas:** o Fedora precisa estar ligado e o backend no ar para o Android funcionar; a escuta só funciona com o modelo da palavra `lili.onnx` treinado (sem ele, a escuta fica desligada); os pacotes gerados nesta VM são de debug (maiores e mais lentos — o `.rpm` deu 77 MiB, o AppImage 128 MB); o build do APK não rodou nesta VM (a rede Java do sandbox bloqueia o download do Gradle e das dependências — o `.so` Rust já compila, 28,8 MB) e precisa ser feito no Fedora.
+
+**Verificação (tarefas 5.1–5.4): pendente** — instalar as duas versões e dizer "Lili, ..." com o app aberto e em segundo plano (Fedora na bandeja, Android com a tela bloqueada), com o backend alcançável pela Wi-Fi.
+
 ## Modo de gravação (Reels)
 
 A página inicial tem um modo de gravação para o Reels da Koinonia Dev (change `reels-recording`): o botão "Gravar Reels" no cabeçalho ativa um estado dedicado da interface — a faixa de status do provedor, o rodapé com a URL do backend e o botão de tela cheia somem da tela, o título continua visível, aparece o indicador "Gravando" e o console é enquadrado em vídeo vertical 9:16 (largura máxima de 9/16 da altura da viewport, centralizado, com barras pretas laterais). Ativar a gravação entra em tela cheia e desativar sai dela; se a tela cheia falhar, a gravação continua funcionando, e sair da tela cheia pelo Esc não desativa o modo de gravação.
@@ -141,27 +178,27 @@ A primeira medição da execução é a fria (primeira conversão após a subida
 
 **Medição com entradas variadas (2026-12-09, Fedora — tarefa 3.1):** modelo `Eric_Cartman_PTBR`, provedor `rvc-local`, segmentos de até 10 s (`RVC_SEGMENT_SECONDS=10`); tempos totais incluindo Edge TTS; arquivo `benchmark-results-20261209-114319.json` (gravado no Fedora). Todos `converted`.
 
-| id | fria | total (s) | RVC (s) | segmentos |
-| --- | --- | --- | --- | --- |
-| curto-saudacao | sim | 10,27 | 8,75 | 1 |
-| curto-pergunta | não | 6,98 | 5,79 | 1 |
-| medio-agenda | não | 23,63 | 20,31 | 2 |
-| medio-numeros | não | 32,82 | 26,05 | 3 |
-| longo-narracao | não | 53,22 | 45,40 | 5 |
-| longo-explicacao | não | 56,48 | 47,79 | 4 |
+| id               | fria | total (s) | RVC (s) | segmentos |
+| ---------------- | ---- | --------- | ------- | --------- |
+| curto-saudacao   | sim  | 10,27     | 8,75    | 1         |
+| curto-pergunta   | não  | 6,98      | 5,79    | 1         |
+| medio-agenda     | não  | 23,63     | 20,31   | 2         |
+| medio-numeros    | não  | 32,82     | 26,05   | 3         |
+| longo-narracao   | não  | 53,22     | 45,40   | 5         |
+| longo-explicacao | não  | 56,48     | 47,79   | 4         |
 
 O RVC domina o tempo total; textos longos levam ~50 s no total, mas a reprodução segmentada faz o primeiro trecho tocar antes da síntese completa.
 
 **Medição com o provedor Colab (2026-12-09, tarefa 3.4 da `rvc-provider-colab`):** modelo `Eric_Cartman_PTBR`, provedor `rvc-colab`, segmentos de até 10 s (`RVC_SEGMENT_SECONDS=10`); tempos totais incluindo Edge TTS; arquivo `benchmark-results-20261209-142629.json` (gravado no Fedora). Todos `converted`. Condições registradas junto com os números: GPU efetiva T4; origem da URL do endpoint: túnel ngrok manual (a URL mudou após o restart do ambiente de execução ~11:09 -03 e o `.env` do backend foi atualizado com a nova URL antes da medição); medição às 11:26 -03. O teste do endpoint no Colab, antes do benchmark, retornou HTTP 200, `audio/wav`, 78444 bytes recebidos (32044 enviados), áudio convertido com 39200 frames, 40000 Hz, 1 canal, e conversão em 3,31 s para o segmento de ~1 s (após baixar o `rmvpe.pt`, 181184272 bytes).
 
-| id | fria | total (s) | RVC (s) | segmentos |
-| --- | --- | --- | --- | --- |
-| curto-saudacao | sim | 5,98 | 4,73 | 1 |
-| curto-pergunta | não | 5,01 | 3,96 | 1 |
-| medio-agenda | não | 11,62 | 10,08 | 2 |
-| medio-numeros | não | 16,71 | 15,17 | 3 |
-| longo-narracao | não | 28,93 | 27,24 | 5 |
-| longo-explicacao | não | 24,55 | 22,71 | 4 |
+| id               | fria | total (s) | RVC (s) | segmentos |
+| ---------------- | ---- | --------- | ------- | --------- |
+| curto-saudacao   | sim  | 5,98      | 4,73    | 1         |
+| curto-pergunta   | não  | 5,01      | 3,96    | 1         |
+| medio-agenda     | não  | 11,62     | 10,08   | 2         |
+| medio-numeros    | não  | 16,71     | 15,17   | 3         |
+| longo-narracao   | não  | 28,93     | 27,24   | 5         |
+| longo-explicacao | não  | 24,55     | 22,71   | 4         |
 
 Comparação com a medição local acima, mesmos 6 textos: o Colab foi cerca de 2x mais rápido no total (textos longos de ~55 s para ~25-29 s). Essa comparação é uma observação destas duas medições, não uma garantia — as condições diferem (GPU T4 com túnel ngrok contra CPU local).
 
@@ -169,11 +206,11 @@ Comparação com a medição local acima, mesmos 6 textos: o Colab foi cerca de 
 
 ## Endpoints
 
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| `GET` | `/health` | Estado do serviço, incluindo `rvc: { available, reason, provider, model }` |
-| `POST` | `/chat` | `{ message, history }` → `{ reply }` (LLM, sem streaming) |
-| `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }` |
+| Método | Rota          | Descrição                                                                                                                                                                                                                                                                                               |
+| ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/health`     | Estado do serviço, incluindo `rvc: { available, reason, provider, model }`                                                                                                                                                                                                                              |
+| `POST` | `/chat`       | `{ message, history }` → `{ reply }` (LLM, sem streaming)                                                                                                                                                                                                                                               |
+| `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }`                                                                                                                                                                                   |
 | `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro, ou WAV com a voz RVC quando o provedor local está ativo (cabeçalho `X-Koinonia-RVC: converted \| unavailable \| disabled`; quando convertido, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds` informam os trechos e a duração medida da conversão) |
 
 O fluxo de voz é: gravação no navegador → `POST /transcribe` → `POST /chat` → `POST /synthesize` → reprodução. O áudio da síntese passa por um ponto de extensão explícito (`apps/api/app/services/audio_pipeline.py`), onde a camada RVC converte o áudio com a voz personalizada quando o provedor local está disponível, sem mudar o contrato. Falha em um provedor não apaga a conversa: a resposta em texto continua visível se a voz falhar, e a mensagem do usuário permanece se o LLM falhar.
@@ -227,13 +264,14 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Segurança
 
 - Chaves de API vivem **somente no backend**, por variável de ambiente. O frontend não contém, exibe ou envia chaves.
-- `.env`, credenciais, modelos RVC (`*.pth`, `*.index`), arquivos de voz e gravações são ignorados pelo Git (ver `.gitignore`).
+- `.env`, credenciais, modelos RVC (`*.pth`, `*.index`), modelos de wake word (`*.onnx`), arquivos de voz e gravações são ignorados pelo Git (ver `.gitignore`).
 - Somente modelos de voz autorizados; modelos nunca são publicados.
 - A instalação existente do Applio não é modificada por este projeto.
+- A escuta por voz é on-device: o áudio do ambiente nunca sai do aparelho antes da ativação e nenhuma gravação é salva.
 
 ## Versões fixadas
 
-- **Frontend:** Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.3, Zod 4.6.7, Vitest 5.1.2, React Testing Library 16.3.3, ESLint 10.16.0, Prettier 3.10.2. Lockfile: `apps/web/package-lock.json`.
+- **Frontend:** Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.3, Zod 4.6.7, Vitest 5.1.2, React Testing Library 16.3.3, ESLint 10.16.0, Prettier 3.10.2, ONNX Runtime Web 1.31.1 (só para a escuta por voz, carregado sob demanda). Lockfile: `apps/web/package-lock.json`.
 - **Backend:** FastAPI 0.165.2, Uvicorn 0.56.0, Pydantic 2.14.4, Starlette 1.10.0, Pytest 9.2.0, HTTPX 0.29.0, OpenAI 3.65.0 (LLM + Whisper), Edge TTS 7.4.2, python-multipart 0.0.34. Lockfile: `apps/api/requirements.txt` (gerado por `pip freeze`) e versões fixadas em `apps/api/pyproject.toml`.
 - **Inferência RVC e áudio:** nenhuma dependência Python nova — o motor reutiliza o `VoiceConverter` da instalação do Applio (torch, librosa, soundfile etc. pertencem ao ambiente do Applio, não ao backend) e o binário de sistema **ffmpeg** (8.1.2 nesta VM; confirmar a versão no Fedora com `ffmpeg -version`) para decodificar o MP3 da síntese. Parâmetros padrão de conversão: `f0_method=rmvpe`, `pitch_shift=0`, `index_rate=0.75`, `rms_mix_rate=1`, `protect=0.5`, `filter_radius=3` (configuráveis por `RVC_*`, validados na inicialização). Parâmetros opcionais só são enviados quando a assinatura do `convert_audio` instalado os aceita — a versão instalada no Fedora, por exemplo, não tem `filter_radius`, e nesse caso ele é ignorado.
 
@@ -243,4 +281,4 @@ Nenhuma funcionalidade é implementada antes da aprovação da especificação c
 
 ## Fora do escopo do MVP
 
-Autenticação, banco de dados, memória de longo prazo, aplicativo mobile, automação residencial, integrações com calendários ou e-mails e hospedagem de produção.
+Autenticação, banco de dados, memória de longo prazo, automação residencial, integrações com calendários ou e-mails e hospedagem de produção. O aplicativo mobile (Fedora e Android) e a ativação por voz saíram desta lista na change `versoes-fedora-android` — a escuta com o app aberto, a PWA e as versões Tauri (Fedora e Android) estão implementadas; falta a verificação em aparelho real e o modelo da palavra treinado.

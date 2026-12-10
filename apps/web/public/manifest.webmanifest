@@ -1,0 +1,32 @@
+{
+  "background_color": "#05080f",
+  "description": "Assistente pessoal de inteligência artificial com voz personalizada.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/icons/icon-512-maskable.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "pt-BR",
+  "name": "Lili AI",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "Lili AI",
+  "start_url": "/",
+  "theme_color": "#05080f"
+}

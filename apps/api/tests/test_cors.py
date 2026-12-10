@@ -53,3 +53,31 @@ def test_origem_nao_listada_nao_recebe_allow_origin() -> None:
         "/health", headers={"Origin": "http://localhost:4000"}
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+# Origens do aplicativo Tauri (change versoes-fedora-android): o app
+# web dentro do shell busca a partir de `tauri://localhost` no desktop
+# e de `https://tauri.localhost` na webview do Android. Sem as duas na
+# lista, o navegador bloquearia as respostas mesmo com HTTP 200.
+TAURI_ORIGINS = ("tauri://localhost", "https://tauri.localhost")
+
+
+def test_preflight_responde_com_allow_origin_do_tauri() -> None:
+    for origin in TAURI_ORIGINS:
+        response = client.options(
+            "/health",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_get_com_origem_do_tauri_recebe_allow_origin() -> None:
+    for origin in TAURI_ORIGINS:
+        response = client.get("/health", headers={"Origin": origin})
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
