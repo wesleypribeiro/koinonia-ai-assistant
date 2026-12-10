@@ -43,6 +43,7 @@ python3.13 -m venv venv
 source venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
+pip install sounddevice
 ```
 
 Instale o **torch de CPU primeiro**: o `requirements.txt` traz o
@@ -52,6 +53,14 @@ do Wesley isso estourou a cota de disco (`ERROR: Could not install
 packages due to an OSError: [Errno 122] Cota da disco excedida`,
 2026-12-10). O torch de CPU é bem menor e não baixa os pacotes CUDA;
 o treino em CPU funciona, só demora mais que em GPU.
+
+O `sounddevice` precisa ser instalado à parte: o script de gravação
+(`scripts/record_sessions.py`, linha 33) faz `import sounddevice`,
+mas o pacote não está no `requirements.txt` do treinador — sem ele,
+o `pos 50 8` falha com `ModuleNotFoundError: No module named
+'sounddevice'` (2026-12-10). Se o `import sounddevice` falhar depois
+com `OSError: PortAudio library not found`, falta a biblioteca de
+sistema do PortAudio: `sudo dnf install portaudio`.
 
 O treinador foi testado no Windows com Python 3.13 — no Fedora os
 caminhos são `venv/bin/activate` (não `venv\Scripts\`). Se algum
@@ -71,6 +80,7 @@ python3.13 -m venv venv
 source venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
+pip install sounddevice
 ```
 
 **Se o pip ainda tentar baixar o torch com CUDA** (porque o
