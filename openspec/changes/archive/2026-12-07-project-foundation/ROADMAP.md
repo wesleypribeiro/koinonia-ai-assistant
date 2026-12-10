@@ -60,6 +60,12 @@ A esposa de Wesley, a **Lili**, como a cara do assistente: avatar 3D dela no cen
 
 Depende de: `jarvis-interface`, `reels-recording`.
 
+## 9. `versoes-fedora-android` — proposta em elaboração em 2026-12-10
+
+Versão Fedora (desktop) e versão Android (celular) do aplicativo, com ativação por voz: falar "Lili..." seguido do pedido ativa a assistente, como a Alexa. A detecção da palavra roda no dispositivo (on-device) e só depois da ativação o áudio vai para o backend — nenhuma gravação é salva. O empacotamento recomendado é o Tauri 2.x, um só shell para as duas versões (`.rpm`/`.AppImage` no Fedora, `apk`/`aab` no Android), com a PWA como complemento instalável; o motor de wake word recomendado é o openWakeWord (grátis, sem chave), com o Porcupine só se o plano gratuito for confirmado no site oficial (fontes de 2026 afirmam que acabou em 30/06/2026) e o Sherpa-ONNX como plano B sem treino. O backend (RVC/Applio/Colab) continua no Fedora/Colab — o Android precisa alcançá-lo (mesma Wi-Fi, Tailscale ou túnel) e a versão Fedora tem como objetivo subir o backend sozinha. A proposta precisa da aprovação do Wesley antes de qualquer implementação (as decisões principais são: escuta em segundo plano, motor, empacotamento e como o Android alcança o backend). O avatar está pausado no commit `b007b9a` por decisão dele e a verificação 4.1 da `avatar-lili` continua pendente — fora desta change.
+
+Depende de: `jarvis-interface`, `avatar-lili`.
+
 ## Trabalho futuro identificado na verificação de `rvc-provider-local` (2026-12-08)
 
 > Lacunas encontradas ao verificar a change no Fedora. Nenhuma delas foi corrigida — cada uma SHALL virar uma change OpenSpec própria, com proposal, specs, design e tasks, e só será implementada após aprovação.

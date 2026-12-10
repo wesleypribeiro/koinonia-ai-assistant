@@ -10,6 +10,8 @@ Nome provisório do projeto: **Koinonia AI Assistant**.
 
 A persona da assistente é **Lili AI** (avatar 3D da Lili, título da página e do console, saudação padrão do `SYSTEM_PROMPT`) — o nome do projeto e do repositório continua `koinonia-ai-assistant`. O modelo 3D é gerado externamente (Avaturn, plano Basic gratuito) e nunca entra no repo público, assim como as fotos da Lili.
 
+Versões instaláveis e ativação por voz são o assunto da change `versoes-fedora-android` (proposta em elaboração em 2026-12-10): uma versão Fedora (desktop) e uma versão Android (celular), com a palavra "Lili" detectada no dispositivo para ativar a assistente, como a Alexa. O backend (RVC/Applio/Colab) continua no Fedora/Colab — o celular é só cliente.
+
 ## Stack tecnológica
 
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Motion (Framer Motion)
@@ -68,10 +70,11 @@ A otimização foi realizada mantendo o processo Python ativo e os modelos carre
 - Autenticação.
 - Banco de dados.
 - Memória de longo prazo.
-- Aplicativo mobile.
 - Automação residencial.
 - Integrações com calendários ou e-mails.
 - Hospedagem de produção.
+
+(O "Aplicativo mobile" saiu desta lista com a change `versoes-fedora-android`, que cria a versão Android.)
 
 ## Testes
 
