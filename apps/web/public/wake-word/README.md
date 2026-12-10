@@ -146,6 +146,27 @@ alternativa paga é o serviço de treino em nuvem em
 [openwakeword.com](https://openwakeword.com): treina e entrega o
 `.onnx` em menos de uma hora.
 
+**Se o `train.py` falhar com `TypeError: AudioFeatures.__init__()
+got an unexpected keyword argument 'melspec_model_path'`:** o
+`train.py` do treinador usa os nomes de parâmetro do openWakeWord
+novo (0.5/0.6), mas o openwakeword instalado no venv é uma versão
+antiga, que usa os nomes com `_onnx_` no meio (2026-12-10). Corrija
+só as duas linhas da chamada do `AudioFeatures` em
+`scripts/train.py` (linhas 42–43):
+
+```python
+F = AudioFeatures(
+    melspec_onnx_model_path=os.path.join(MODELS_DIR, "melspectrogram.onnx"),
+    embedding_onnx_model_path=os.path.join(MODELS_DIR, "embedding_model.onnx"),
+)
+```
+
+Depois rode `python scripts/train.py` de novo. Para conferir os
+nomes que a versão instalada aceita:
+`python -c "import inspect; from openwakeword.utils import AudioFeatures; print(inspect.signature(AudioFeatures.__init__))"`.
+Se aparecer outro erro de nome parecido depois, é a mesma causa
+(nome que mudou entre versões) — mande o print.
+
 ### Passo 5 — Instalar e testar
 
 1. Copiar o arquivo para `apps/web/public/wake-word/lili.onnx` (nome
