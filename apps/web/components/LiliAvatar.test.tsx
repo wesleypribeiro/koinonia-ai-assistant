@@ -82,9 +82,9 @@ describe("LiliAvatar", () => {
 
   it("enquadra cabeça-e-ombros ao carregar o modelo", async () => {
     // Cena com a caixa do modelo padrão: 1,7 de altura, base em y = 0,
-    // envergadura 1,7 (braços em T). Sem ossos dos ombros, a largura
-    // vem da estimativa antropométrica (~0,26×altura) e manda na
-    // distância (~0,88), acima da distância da janela vertical (0,67).
+    // envergadura 1,7 (braços em T). A largura externa dos ombros é a
+    // estimativa antropométrica (~0,26×altura) e manda na distância
+    // (~0,88), acima da distância da janela vertical (0,67).
     const scene = new THREE.Group();
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 1.7, 0.4),
@@ -110,9 +110,13 @@ describe("LiliAvatar", () => {
     expect(lookAtTarget?.z).toBeCloseTo(0, 5);
   });
 
-  it("usa a largura medida dos ombros no enquadramento", async () => {
-    // Ombros a 0,36 de distância (articulações a ±0,18): com a folga
-    // do deltóide, a largura externa é 0,44 e a distância é ~0,87.
+  it("ignora os ossos dos ombros no enquadramento", async () => {
+    // Regressão da correção 6a318df: as origens dos ossos ficam
+    // juntas, perto da clavícula (±0,18), e medir a largura por elas
+    // subestimava a largura externa — a câmera nunca afastava e o
+    // enquadramento não mudava no navegador. A referência agora é
+    // antropométrica (~0,26×altura) e a distância é ~0,88 com ou sem
+    // os ossos na cena.
     const scene = new THREE.Group();
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 1.7, 0.4),
@@ -133,7 +137,35 @@ describe("LiliAvatar", () => {
     await waitFor(() => expect(mockCameraLookAt).toHaveBeenCalled());
     const positionArgs = mockCameraPositionSet.mock.calls[0];
     expect(positionArgs?.[1]).toBeCloseTo(1.53, 3);
-    expect(positionArgs?.[2]).toBeCloseTo(0.87, 2);
+    expect(positionArgs?.[2]).toBeCloseTo(0.88, 2);
+  });
+
+  it("registra o enquadramento no console ao carregar o modelo", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const scene = new THREE.Group();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 1.7, 0.4),
+      new THREE.MeshBasicMaterial(),
+    );
+    mesh.position.set(0, 0.85, 0);
+    scene.add(mesh);
+    mockedLoad.mockResolvedValue({ scene } as never);
+    render(<LiliAvatar state="idle" getLevel={() => 0} />);
+    await screen.findByTestId("avatar-canvas");
+    await waitFor(() => expect(mockCameraLookAt).toHaveBeenCalled());
+    const call = info.mock.calls.find(
+      (args) => args[0] === "[LiliAvatar] enquadramento:",
+    );
+    expect(call).toBeDefined();
+    const values = call?.[1] as {
+      distância: number;
+      larguraOmbros: number;
+      miraY: number;
+    };
+    expect(values.distância).toBeCloseTo(0.88, 2);
+    expect(values.larguraOmbros).toBeCloseTo(0.44, 2);
+    expect(values.miraY).toBeCloseTo(1.53, 2);
+    info.mockRestore();
   });
 
   it("aplica o sorriso base ao carregar o modelo", async () => {
@@ -151,6 +183,30 @@ describe("LiliAvatar", () => {
     await waitFor(() => expect(mesh.morphTargetInfluences?.[0]).toBe(0.35));
     // A boca não é tocada pelo sorriso.
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
+  });
+
+  it("aplica o sorriso no mesh do controle de boca", async () => {
+    // O rosto visível é o mesh do `jawOpen`: o sorriso cai nele, e
+    // não no primeiro mesh com `mouthSmile` na ordem da cena.
+    const scene = new THREE.Group();
+    const face = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    face.morphTargetDictionary = { jawOpen: 0, mouthSmile: 1 };
+    face.morphTargetInfluences = [0, 0];
+    const other = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+    );
+    other.morphTargetDictionary = { mouthSmile: 0 };
+    other.morphTargetInfluences = [0];
+    scene.add(face, other);
+    mockedLoad.mockResolvedValue({ scene } as never);
+    render(<LiliAvatar state="idle" getLevel={() => 0} />);
+    await screen.findByTestId("avatar-canvas");
+    await waitFor(() => expect(face.morphTargetInfluences?.[1]).toBe(0.35));
+    expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 
   it("não quebra sem o morph de sorriso", async () => {

@@ -59,26 +59,30 @@ const BUST_FRACTION = 0.8;
 const FRAME_MARGIN = 1.25;
 
 /**
- * Estimativa antropométrica da largura dos ombros (de deltóide a
- * deltóide) quando os ossos não existem no modelo: ~0,26×altura
- * (0,44 no modelo padrão de 1,7 m — a meia-largura dos ombros ~0,22
- * que os testes de enquadramento usam como referência).
+ * Largura externa dos ombros (de deltóide a deltóide), estimada por
+ * antropometria: ~0,26×altura (0,44 no modelo padrão de 1,7 m — a
+ * meia-largura dos ombros ~0,22 que os testes de enquadramento usam
+ * como referência). É a referência horizontal do enquadramento:
+ * medir a largura pelas origens dos ossos `LeftShoulder`/
+ * `RightShoulder` subestima a largura externa — no rig do Avaturn as
+ * origens ficam juntas, perto da clavícula (~0,2–0,26), e com ela a
+ * meia-largura nunca superava a da janela vertical, então a câmera
+ * nunca afastava (foi o que a correção `6a318df` encontrou no
+ * navegador real: o código rodou, mas o enquadramento não mudou).
+ * Não se usa `box.size.x`: a caixa inclui os braços em pose T e é
+ * larga demais para os ombros.
  */
 const SHOULDER_WIDTH_FRACTION = 0.26;
-
-/**
- * Folga para o deltóide, de cada lado, sobre a distância entre as
- * articulações dos ombros: a origem do osso é a articulação, e o
- * músculo se estende ~4 cm para fora dela — sem a folga, as laterais
- * dos ombros encostariam na borda do quadro.
- */
-const SHOULDER_DELTOID_SLACK = 0.04;
 
 export type BustFraming = {
   /** Posição da câmera, na frente do modelo e na altura da mira. */
   position: THREE.Vector3;
   /** Ponto para onde a câmera olha: o centro da região peito–cabeça. */
   target: THREE.Vector3;
+  /** Distância da câmera ao alvo (para o log de diagnóstico). */
+  distance: number;
+  /** Largura externa dos ombros usada no cálculo (referência antropométrica). */
+  shoulderWidth: number;
 };
 
 /**
@@ -87,30 +91,33 @@ export type BustFraming = {
  * vertical vai do alto do peito (corte acima dos seios) até o topo da
  * cabeça, com folga. O quadro é quadrado, então a meia-largura visível
  * é igual à meia-altura visível — e a distância da câmera passa a ser
- * o máximo entre a distância da janela vertical e a da largura dos
- * ombros (com a mesma margem), para os ombros caberem no quadro na
- * horizontal. Com isso, o fundo do quadro desce abaixo da base da
+ * o máximo entre a distância da janela vertical e a da largura externa
+ * dos ombros (com a mesma margem), para os ombros caberem no quadro
+ * na horizontal. Com isso, o fundo do quadro desce abaixo da base da
  * janela, para o alto do peito (perto da linha dos seios, ~1,25 no
  * modelo padrão): ombros visíveis e corte acima dos seios não cabem
  * juntos num quadro quadrado — é o compromisso do enquadramento
  * cabeça-e-ombros (decisão 15 do `design.md`).
  *
- * A largura dos ombros vem de `shoulderWidth` (distância entre as
- * articulações, medida por `measureShoulderWidth`), somada à folga do
- * deltóide; sem ela (null, inválida ou ausente), usa a estimativa
- * antropométrica de ~0,26×altura. NÃO se usa `box.size.x` aqui: a
- * caixa inclui os braços em pose T (o `Box3.setFromObject` não
- * considera a pose dos ossos) e é larga demais para os ombros. A pose
- * dos braços não entra neste cálculo — `poseArmsDown` baixa os braços
- * antes do enquadramento, então no quadro os braços aparecem ao lado
- * do corpo, cortados na base do quadro. Retorna null quando a caixa é
- * vazia ou degenerada, ou o FOV é inválido, e a câmera não deve ser
- * tocada nesses casos.
+ * A largura externa dos ombros é a estimativa antropométrica de
+ * ~0,26×altura (`SHOULDER_WIDTH_FRACTION`, 0,44 no modelo padrão) —
+ * não a distância entre as origens dos ossos dos ombros, que ficam
+ * juntas perto da clavícula e subestimam a largura externa: com ela,
+ * a meia-largura nunca superava a da janela vertical e a distância
+ * ficava sempre na vertical (0,67), sem afastar a câmera — foi o que
+ * a correção `6a318df` encontrou no navegador real, e o "0,88" dela
+ * era valor de cenário de teste, não do modelo real. NÃO se usa
+ * `box.size.x` aqui: a caixa inclui os braços em pose T (o
+ * `Box3.setFromObject` não considera a pose dos ossos) e é larga
+ * demais para os ombros. A pose dos braços não entra neste cálculo —
+ * `poseArmsDown` baixa os braços antes do enquadramento, então no
+ * quadro os braços aparecem ao lado do corpo, cortados na base do
+ * quadro. Retorna null quando a caixa é vazia ou degenerada, ou o FOV
+ * é inválido, e a câmera não deve ser tocada nesses casos.
  */
 export function computeBustFraming(
   box: THREE.Box3,
   fovDegrees: number,
-  shoulderWidth?: number | null,
 ): BustFraming | null {
   const size = new THREE.Vector3();
   box.getSize(size);
@@ -128,14 +135,7 @@ export function computeBustFraming(
   const bottomY = box.min.y + BUST_FRACTION * size.y;
   const topY = box.max.y;
   const aimY = (bottomY + topY) / 2;
-  const measured =
-    shoulderWidth !== undefined &&
-    shoulderWidth !== null &&
-    Number.isFinite(shoulderWidth) &&
-    shoulderWidth > 0
-      ? shoulderWidth + 2 * SHOULDER_DELTOID_SLACK
-      : null;
-  const shoulderOuterWidth = measured ?? SHOULDER_WIDTH_FRACTION * size.y;
+  const shoulderOuterWidth = SHOULDER_WIDTH_FRACTION * size.y;
   const halfHeight = ((topY - bottomY) / 2) * FRAME_MARGIN;
   const halfWidth = (shoulderOuterWidth / 2) * FRAME_MARGIN;
   const halfVisible = Math.max(halfHeight, halfWidth);
@@ -144,6 +144,8 @@ export function computeBustFraming(
   return {
     position: new THREE.Vector3(center.x, aimY, center.z + distance),
     target: new THREE.Vector3(center.x, aimY, center.z),
+    distance,
+    shoulderWidth: shoulderOuterWidth,
   };
 }
 
@@ -274,30 +276,6 @@ function findBoneByName(
     }
   });
   return found;
-}
-
-/**
- * Largura dos ombros medida na cena (articulação a articulação, no
- * espaço do mundo); null quando um dos ombros não existe ou os dois
- * coincidem. A origem do osso é a articulação, então a rotação da
- * pose (`poseArmsDown`) não move a origem e a medida não depende da
- * pose. Chamar depois de `frameAvatar`, para a medida já estar no
- * espaço do modelo enquadrado (altura ~1,7); a folga do deltóide é
- * somada por quem usa a medida (`computeBustFraming`), não aqui.
- */
-export function measureShoulderWidth(scene: THREE.Object3D): number | null {
-  const left = findBoneByName(scene, "LeftShoulder");
-  const right = findBoneByName(scene, "RightShoulder");
-  if (left === null || right === null) {
-    return null;
-  }
-  scene.updateMatrixWorld(true);
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  left.getWorldPosition(a);
-  right.getWorldPosition(b);
-  const distance = a.distanceTo(b);
-  return distance > 0 ? distance : null;
 }
 
 /** Diagnóstico da pose de um braço (ver `poseArmsDown`). */
@@ -524,32 +502,18 @@ const SMILE_RIGHT_NAMES = ["mouthsmileright"];
 export const BASE_SMILE_WEIGHT = 0.35;
 
 /**
- * Aplica o sorriso base no modelo e retorna o peso aplicado (0 quando
- * o modelo não traz nenhum morph de sorriso — degradação graciosa, sem
- * quebrar). Prefere o `mouthSmile` simétrico; sem ele, usa os
- * laterais `mouthSmileLeft`/`mouthSmileRight` (os dois, quando
- * existirem). Procura em todos os meshes com morfologia, como a boca
- * e o piscar — o sorriso pode estar em outro mesh que o `jawOpen`. A
- * aplicação é idempotente: escrever o mesmo peso duas vezes dá o
- * mesmo resultado.
+ * Escreve o sorriso base numa lista de meshes (simétrico primeiro, em
+ * qualquer mesh; sem ele, os laterais em todos os meshes) e retorna o
+ * peso aplicado (0 quando nenhum mesh traz morph de sorriso).
  */
-export function applyBaseSmile(scene: THREE.Object3D): number {
-  const meshes: THREE.Mesh[] = [];
-  scene.traverse((object) => {
-    if (
-      (object as THREE.Mesh).isMesh === true &&
-      (object as THREE.Mesh).morphTargetDictionary !== undefined
-    ) {
-      meshes.push(object as THREE.Mesh);
-    }
-  });
+function applySmileToMeshes(meshes: THREE.Mesh[]): number {
   for (const mesh of meshes) {
-    const index = morphIndex(mesh, SMILE_MORPH_NAMES);
-    if (index === null) {
-      continue;
-    }
     const influences = mesh.morphTargetInfluences;
     if (influences === undefined) {
+      continue;
+    }
+    const index = morphIndex(mesh, SMILE_MORPH_NAMES);
+    if (index === null) {
       continue;
     }
     influences[index] = BASE_SMILE_WEIGHT;
@@ -573,4 +537,37 @@ export function applyBaseSmile(scene: THREE.Object3D): number {
     }
   }
   return applied;
+}
+
+/**
+ * Aplica o sorriso base no modelo e retorna o peso aplicado (0 quando
+ * o modelo não traz nenhum morph de sorriso — degradação graciosa, sem
+ * quebrar). O sorriso vai no rosto visível: prefere o mesh do controle
+ * de boca (`control`, quando é blendshape) e só usa a busca na cena
+ * inteira como fallback — o sorriso pode estar em outro mesh que o
+ * `jawOpen` (ex.: olhos). Prefere o `mouthSmile` simétrico; sem ele,
+ * usa os laterais `mouthSmileLeft`/`mouthSmileRight` (os dois, quando
+ * existirem). A aplicação é idempotente: escrever o mesmo peso duas
+ * vezes dá o mesmo resultado.
+ */
+export function applyBaseSmile(
+  scene: THREE.Object3D,
+  control?: MouthControl,
+): number {
+  if (control !== undefined && control.kind === "morph") {
+    const applied = applySmileToMeshes([control.mesh]);
+    if (applied > 0) {
+      return applied;
+    }
+  }
+  const meshes: THREE.Mesh[] = [];
+  scene.traverse((object) => {
+    if (
+      (object as THREE.Mesh).isMesh === true &&
+      (object as THREE.Mesh).morphTargetDictionary !== undefined
+    ) {
+      meshes.push(object as THREE.Mesh);
+    }
+  });
+  return applySmileToMeshes(meshes);
 }

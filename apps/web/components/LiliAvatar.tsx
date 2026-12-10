@@ -13,7 +13,6 @@ import {
   findHeadBone,
   findMouthControl,
   frameAvatar,
-  measureShoulderWidth,
   poseArmsDown,
   type MouthControl,
 } from "@/lib/avatar-controls";
@@ -41,8 +40,8 @@ import type { OrbState } from "./AudioOrb";
  *
  * O enquadramento é cabeça-e-ombros: a câmera mira o centro da
  * região peito–cabeça e a distância é o máximo entre a janela
- * vertical e a largura dos ombros medida na cena (ver
- * `computeBustFraming`), para os ombros caberem no quadro — com
+ * vertical e a largura externa dos ombros estimada por antropometria
+ * (ver `computeBustFraming`), para os ombros caberem no quadro — com
  * isso, o corte desce para o alto do peito. Os braços são baixados ao
  * lado do corpo ao carregar o modelo (`poseArmsDown` gira os ombros
  * pela direção real do braço no espaço do mundo, sem assumir os eixos
@@ -59,6 +58,11 @@ const STATE_LABEL: Record<OrbState, string> = {
   processing: "Avatar da Lili — processando",
   speaking: "Avatar da Lili — falando",
 };
+
+/** Arredonda para 2 casas decimais (para os logs de diagnóstico). */
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -104,11 +108,12 @@ function AvatarScene({
   const jawRef = useRef(0);
 
   // Repousa os braços ao lado do corpo, enquadra o modelo (cabeça-e-
-  // ombros, com a largura dos ombros medida na cena), aplica o sorriso
-  // base e descobre os controles de animação, uma vez por modelo.
-  // A pose vem antes do enquadramento. A câmera é posicionada a partir
-  // da bounding box real; sem enquadramento válido, fica a posição
-  // padrão do `<Canvas>` e o modelo aparece inteiro.
+  // ombros, com a largura externa dos ombros estimada por
+  // antropometria), aplica o sorriso base e descobre os controles de
+  // animação, uma vez por modelo. A pose vem antes do enquadramento.
+  // A câmera é posicionada a partir da bounding box real; sem
+  // enquadramento válido, fica a posição padrão do `<Canvas>` e o
+  // modelo aparece inteiro.
   useEffect(() => {
     const arms = poseArmsDown(gltf.scene);
     // Diagnóstico imediato no console: mostra se cada braço foi
@@ -130,7 +135,6 @@ function AvatarScene({
     const framing = computeBustFraming(
       new THREE.Box3().setFromObject(gltf.scene),
       AVATAR_CAMERA_FOV,
-      measureShoulderWidth(gltf.scene),
     );
     if (framing !== null) {
       camera.position.set(
@@ -139,13 +143,21 @@ function AvatarScene({
         framing.position.z,
       );
       camera.lookAt(framing.target);
+      // Diagnóstico imediato no console: distância, largura dos
+      // ombros e mira usados no enquadramento — o próximo teste no
+      // navegador mostra aqui se a câmera afastou de verdade.
+      console.info("[LiliAvatar] enquadramento:", {
+        distância: round2(framing.distance),
+        larguraOmbros: round2(framing.shoulderWidth),
+        miraY: round2(framing.target.y),
+      });
     }
     const control = findMouthControl(gltf.scene);
     controlRef.current = control;
     // Diagnóstico imediato no console: o próximo teste no navegador
     // mostra aqui se a boca é por blendshape, por osso ou inexistente.
     console.info("[LiliAvatar] controle de boca:", control.kind);
-    const smile = applyBaseSmile(gltf.scene);
+    const smile = applyBaseSmile(gltf.scene, control);
     // Diagnóstico imediato no console: mostra o peso do sorriso base
     // aplicado ao carregar o modelo — 0 quando o modelo não traz o
     // morph de sorriso.
@@ -259,8 +271,9 @@ export default function LiliAvatar({
             base em y = 0): mira (1,36 + 1,7) / 2 = 1,53 e distância
             0,27625 / tan(17,5°) ≈ 0,88 — os mesmos valores que
             `computeBustFraming` calcula da bounding box real (com a
-            largura dos ombros) assim que o modelo carrega (o efeito
-            em `AvatarScene` recalcula).
+            largura externa dos ombros estimada por antropometria)
+            assim que o modelo carrega (o efeito em `AvatarScene`
+            recalcula).
           */}
           <Canvas
             dpr={[1, 2]}
