@@ -20,25 +20,119 @@ verificar) de novo: `node scripts/fetch-wake-word-models.mjs` na pasta
 
 O modelo da palavra "Lili" ainda **não existe** — ele precisa ser
 treinado. Sem ele, o motor fica indisponível, a escuta fica desligada
-e o app funciona como hoje (botão e texto). Para treinar e entregar:
+e o app funciona como hoje (botão e texto).
 
-1. **Treinar o modelo "Lili"** com o treinador do openWakeWord.
-   Caminho recomendado (a validar, pois o notebook oficial é relatado
-   como desatualizado desde 2023): o treinador local comunitário
-   [`nibor1896/custom-wakeword-trainer`](https://github.com/nibor1896/custom-wakeword-trainer)
-   ou o serviço de treino em nuvem em
-   [openwakeword.com](https://openwakeword.com) (pago, entrega o
-   `.onnx` em menos de uma hora). O treino usa vozes sintéticas em
-   pt-BR (Piper) como positivos, mais negativos (fala e ruído que não
-   é a palavra); o projeto informa menos de 1 h em GPU. Não use
-   gravações do Wesley: o treino é só com voz sintética.
-2. **Salvar o arquivo treinado aqui**, com o nome exato `lili.onnx`
-   (minúsculas, igual à palavra de ativação).
-3. **Ajustar o limiar inicial** (padrão `0.5`, em
+> **Receita corrigida (2026-12-10, aprovada por Wesley):** a versão
+> anterior deste README dizia para treinar só com vozes sintéticas em
+> pt-BR (Piper), sem gravações do Wesley — e isso estava errado. O
+> próprio treinador recomendado
+> ([`nibor1896/custom-wakeword-trainer`](https://github.com/nibor1896/custom-wakeword-trainer),
+> README, seções "Key learnings" e "Recipe") mediu: **só sintético:
+> ~8% de recall na voz real** (o modelo quase não reconhece a palavra
+> quando uma pessoa de verdade fala) e **gravações reais + aumento de
+> dados: ~90% de recall, 0% de falsos alarmes**. As vozes sintéticas
+> ajudam como complemento, mas **o treino precisa da voz do Wesley
+> gravada no microfone e no cômodo onde a assistente vai ouvir**.
+
+### Passo 0 — Preparar o treinador (Fedora)
+
+```bash
+git clone https://github.com/nibor1896/custom-wakeword-trainer.git
+cd custom-wakeword-trainer
+python3.13 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+O treinador foi testado no Windows com Python 3.13 — no Fedora os
+caminhos são `venv/bin/activate` (não `venv\Scripts\`). Se algum
+pacote travar na instalação, vale conferir o `requirements.txt` dele
+antes de insistir. Precisa de ~20 GB livres se for baixar os
+negativos prontos — ou pule esse download, como no passo 3.
+
+### Passo 1 — Gravar os positivos: 50x "Lili" com a sua voz
+
+Sessões limpas e separadas, com o microfone real, no cômodo onde a
+assistente vai ficar. O script marca o ritmo sozinho — não toque no
+teclado durante a gravação, porque o som da tecla entraria dentro dos
+positivos e ensinaria o modelo errado.
+
+```bash
+python scripts/record_sessions.py pos 50 8
+```
+
+50 vezes a palavra "Lili", um sinal a cada 8 segundos. Fale natural,
+como vai falar para acordar ela ("Lili, ...").
+
+### Passo 2 — Gravar os negativos: os sons da casa
+
+Um tipo por vez, também pelo microfone real, no mesmo cômodo. Os nomes
+dos arquivos guardam a categoria, então depois dá para ver qual tipo
+de som confunde o modelo.
+
+```bash
+python scripts/record_sessions.py neg 240 keyboard   # teclado, rápido e devagar
+python scripts/record_sessions.py neg 180 tv         # TV / YouTube falando
+python scripts/record_sessions.py neg 180 music      # música
+python scripts/record_sessions.py neg 120 speech     # fala que não é "Lili"
+python scripts/record_sessions.py neg  60 silence    # silêncio
+```
+
+Inclua também palavras parecidas com "Lili" ("ali", "Lili" dita por
+outras pessoas) na sessão de fala — "Lili" é curta e tende a
+confundir.
+
+### Passo 3 — Pular o download de 16 GB (recomendado)
+
+O treinador oferece um pacote pronto de negativos (~16 GB, 2000 h de
+fala/música/ruído). Dá para pular: com `WW_NO_ACAV=1` ele usa só os
+seus negativos gravados + silêncio — e o autor mediu resultado
+**igual** ao do modelo com o pacote (na palavra "Anima": 90% de
+recall, 0% de falsos alarmes). De quebra, evita uma licença
+restritiva: o pacote é CC-BY-NC-SA (non-commercial) e um modelo
+treinado com ele herda essa restrição.
+
+### Passo 4 — Treinar
+
+```bash
+python scripts/train.py
+```
+
+Gera o `lili.onnx` (~840 KB) e imprime o recall e a taxa de falsos
+alarmes nas gravações separadas para validação. O treino é informado
+como menos de 1 h em GPU; em CPU funciona, só demora mais. A
+alternativa paga é o serviço de treino em nuvem em
+[openwakeword.com](https://openwakeword.com): treina e entrega o
+`.onnx` em menos de uma hora.
+
+### Passo 5 — Instalar e testar
+
+1. Copiar o arquivo para `apps/web/public/wake-word/lili.onnx` (nome
+   exato, minúsculas).
+2. Abrir o app, ligar a escuta e dizer "Lili, ..." — no console tem
+   que aparecer `[WakeWord] "Lili" detectada`.
+3. Testar falsos positivos (TV ligada, outras pessoas falando,
+   teclado) e ajustar o limiar inicial (padrão `0.5`, em
    `lib/wake-word.ts`) com a voz do Wesley e o ruído da casa, na
-   verificação 5.1 da change. Se os falsos positivos forem altos
-   ("Lili" é curta e parecida com "ali"), o fallback é retreinar como
-   "Oi, Lili" (arquivo `oi_lili.onnx` + trocar a palavra configurada).
+   verificação 5.1 da change.
+4. Se os falsos positivos forem altos demais, o fallback é retreinar
+   como "Oi, Lili" (arquivo `oi_lili.onnx` + trocar a palavra
+   configurada).
+
+### Se o modelo errar depois de pronto
+
+Pontue todos os negativos com o modelo novo e ordene por score. Um
+clipe isolado perto de 1,0 enquanto a categoria inteira fica perto de
+0 é quase sempre um positivo contaminado no meio dos negativos —
+isole o clipe e retreine, em vez de mexer no limiar. Se um som real
+pontuar alto de verdade (teclas mecânicas são o clássico), grave mais
+dessa categoria.
+
+### Privacidade
+
+As gravações ficam só no Fedora, locais, e não entram no Git — mesma
+regra do `.pth`/`.index` e do `.glb`. O treino usa a sua voz, mas
+nada dela sai do aparelho.
 
 ## Arquivos `.wasm` do ONNX Runtime Web
 
