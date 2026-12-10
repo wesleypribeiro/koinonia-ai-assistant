@@ -17,8 +17,19 @@ describe("levelToJawOpen", () => {
     expect(levelToJawOpen(1, false)).toBe(1);
   });
 
-  it("nível intermediário é proporcional", () => {
-    expect(levelToJawOpen(0.5, false)).toBe(0.5);
+  it("nível intermediário é proporcional ao ganho", () => {
+    expect(levelToJawOpen(0.25, false)).toBe(0.5);
+  });
+
+  it("nível alto abre bem a boca", () => {
+    // O RMS real da fala fica em ~0,1–0,4; com ganho 2, um nível alto
+    // (0,45) vira `jawOpen` 0,9 — a boca abre bem mais ao falar.
+    expect(levelToJawOpen(0.45, false)).toBe(0.9);
+  });
+
+  it("satura no máximo a partir de nível 0,5", () => {
+    expect(levelToJawOpen(0.5, false)).toBe(1);
+    expect(levelToJawOpen(0.75, false)).toBe(1);
   });
 
   it("nível fora do intervalo é limitado", () => {
@@ -49,11 +60,11 @@ describe("smoothJawOpen", () => {
 describe("breathOffset", () => {
   it("começa em zero e tem amplitude contida", () => {
     expect(breathOffset(0)).toBe(0);
-    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.005);
   });
 
   it("atinge o máximo em um quarto do ciclo", () => {
-    expect(breathOffset(1000)).toBeCloseTo(0.01, 10);
+    expect(breathOffset(1000)).toBeCloseTo(0.005, 10);
   });
 });
 
@@ -72,13 +83,14 @@ describe("blinkWeight", () => {
 });
 
 describe("headRotation", () => {
-  it("é uma rotação visível, mas natural", () => {
+  it("é uma rotação quase parada, voltada para a frente", () => {
     const { yaw, pitch } = headRotation(1000);
-    expect(Math.abs(yaw)).toBeLessThanOrEqual(0.12);
-    // O pitch voltou a 0,03: no close-up, o balanço vertical da cabeça
-    // soma com a respiração e pesa na sensação de flutuação — o yaw
-    // lateral continua em 0,12.
-    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.03);
+    // No close-up, o balanço da cabeça soma com a respiração e vira
+    // flutuação — e a cabeça precisa ficar voltada para a câmera, para
+    // o usuário (decisão 18): yaw ±0,03 e pitch ±0,01, só um fio de
+    // movimento.
+    expect(Math.abs(yaw)).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.01);
   });
 
   it("começa sem rotação horizontal", () => {

@@ -465,7 +465,7 @@ describe("applyBaseSmile", () => {
     const mesh = morphMesh({ mouthSmile: 0, jawOpen: 1 });
     scene.add(mesh);
     expect(applyBaseSmile(scene)).toBe(BASE_SMILE_WEIGHT);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
     // A boca não é tocada pelo sorriso.
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
   });
@@ -474,17 +474,17 @@ describe("applyBaseSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouth_smile: 0 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(applyBaseSmile(scene)).toBe(1);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
   });
 
   it("usa os laterais quando não há mouthSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouthSmileLeft: 0, mouthSmileRight: 1 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[1]).toBe(0.8);
+    expect(applyBaseSmile(scene)).toBe(1);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(1);
   });
 
   it("prefere o mouthSmile aos laterais", () => {
@@ -495,8 +495,8 @@ describe("applyBaseSmile", () => {
       mouthSmileRight: 2,
     });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(applyBaseSmile(scene)).toBe(1);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
     expect(mesh.morphTargetInfluences?.[2]).toBe(0);
   });
@@ -527,9 +527,9 @@ describe("applyBaseSmile", () => {
     applyBaseSmile(scene);
     applyJaw(control, 0.7);
     applyBlink(control, 0.5);
-    // Cada animação escreve só no seu índice: o sorriso fica em 0,8
+    // Cada animação escreve só no seu índice: o sorriso fica em 1
     // enquanto a boca abre e o piscar pesa.
-    expect(mesh.morphTargetInfluences?.[3]).toBe(0.8);
+    expect(mesh.morphTargetInfluences?.[3]).toBe(1);
     expect(mesh.morphTargetInfluences?.[0]).toBe(0.7);
     expect(mesh.morphTargetInfluences?.[1]).toBe(0.5);
     expect(mesh.morphTargetInfluences?.[2]).toBe(0.5);
@@ -561,7 +561,7 @@ describe("applyBaseSmile", () => {
     ]) {
       applyJaw(control, level);
       applyBlink(control, blink);
-      expect(mesh.morphTargetInfluences?.[3]).toBe(0.8);
+      expect(mesh.morphTargetInfluences?.[3]).toBe(1);
       expect(mesh.morphTargetInfluences?.[0]).toBe(level);
     }
   });
@@ -570,9 +570,9 @@ describe("applyBaseSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouthSmile: 0 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.8);
-    expect(applyBaseSmile(scene)).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(applyBaseSmile(scene)).toBe(1);
+    expect(applyBaseSmile(scene)).toBe(1);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
   });
 
   it("prefere o mesh do controle de boca", () => {
@@ -584,8 +584,8 @@ describe("applyBaseSmile", () => {
     scene.add(face, other);
     const control = findMouthControl(scene);
     expect(control.kind).toBe("morph");
-    expect(applyBaseSmile(scene, control)).toBe(0.8);
-    expect(face.morphTargetInfluences?.[1]).toBe(0.8);
+    expect(applyBaseSmile(scene, control)).toBe(1);
+    expect(face.morphTargetInfluences?.[1]).toBe(1);
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 
@@ -595,8 +595,8 @@ describe("applyBaseSmile", () => {
     const other = morphMesh({ mouthSmile: 0 });
     scene.add(face, other);
     const control = findMouthControl(scene);
-    expect(applyBaseSmile(scene, control)).toBe(0.8);
-    expect(other.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(applyBaseSmile(scene, control)).toBe(1);
+    expect(other.morphTargetInfluences?.[0]).toBe(1);
     expect(face.morphTargetInfluences?.[0]).toBe(0);
   });
 
@@ -608,8 +608,8 @@ describe("applyBaseSmile", () => {
     scene.add(jaw, mesh);
     const control = findMouthControl(scene);
     expect(control.kind).toBe("bone");
-    expect(applyBaseSmile(scene, control)).toBe(0.8);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.8);
+    expect(applyBaseSmile(scene, control)).toBe(1);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(1);
   });
 
   it("prefere os laterais do controle ao simétrico de outro mesh", () => {
@@ -624,9 +624,9 @@ describe("applyBaseSmile", () => {
     const other = morphMesh({ mouthSmile: 0 });
     scene.add(face, other);
     const control = findMouthControl(scene);
-    expect(applyBaseSmile(scene, control)).toBe(0.8);
-    expect(face.morphTargetInfluences?.[1]).toBe(0.8);
-    expect(face.morphTargetInfluences?.[2]).toBe(0.8);
+    expect(applyBaseSmile(scene, control)).toBe(1);
+    expect(face.morphTargetInfluences?.[1]).toBe(1);
+    expect(face.morphTargetInfluences?.[2]).toBe(1);
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 });

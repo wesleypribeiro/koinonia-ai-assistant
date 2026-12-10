@@ -474,24 +474,24 @@ const SMILE_LEFT_NAMES = ["mouthsmileleft"];
 const SMILE_RIGHT_NAMES = ["mouthsmileright"];
 
 /**
- * Peso do sorriso base (expressão de repouso): 0,8. No ARKit, 1,0 é
- * um sorrisão de boca aberta; 0,55 era um sorriso visível de boca
- * fechada, mas o Wesley achou que ela "não está sorrindo quase
- * nada" no print do `c4f66fe` e pediu um sorriso bem exagerado,
- * inclusive falando (decisão 17) — então o peso sobe para 0,8. A
- * ressalva da decisão 15 continua valendo e agora é o comportamento
- * esperado do pedido: acima de ~0,5 o sorriso ARKit pode começar a
- * abrir a boca e mostrar os dentes — a verificação 4.1 no navegador
- * real confirma se 0,8 fica bom; se abrir a boca demais ou virar
- * careta, o peso volta para baixo. É um peso estático, escrito uma
- * única vez ao carregar o modelo: não compete com a boca (`jawOpen`)
- * nem com o piscar, que escrevem em índices de morph diferentes no
- * mesmo mesh — e o loop por quadro (`useFrame`) nunca toca o índice
- * do `mouthSmile`, então o sorriso permanece durante a fala: a boca
- * abre com o `jawOpen` e os cantos continuam levantados. Se ficar
- * forte ou fraco demais no navegador real, o ajuste é só este valor.
+ * Peso do sorriso base (expressão de repouso): 1,0 — o máximo do
+ * morph. No ARKit, 1,0 é um sorrisão de boca aberta; 0,8 era um
+ * sorriso bem exagerado, mas o Wesley achou que ela devia sorrir mais
+ * (2026-12-10, decisão 18 — terceiro pedido seguido de mais sorriso)
+ * — então o peso vai para o máximo. A ressalva da decisão 15 continua
+ * valendo e agora é quase certeza: em 1,0 o sorriso ARKit abre a boca
+ * e mostra os dentes — é o comportamento esperado do pedido, e a
+ * verificação 4.1 no navegador real confirma se fica um sorriso grande
+ * ou uma careta; se virar careta, o peso volta para baixo. É um peso
+ * estático, escrito uma única vez ao carregar o modelo: não compete
+ * com a boca (`jawOpen`) nem com o piscar, que escrevem em índices de
+ * morph diferentes no mesmo mesh — e o loop por quadro (`useFrame`)
+ * nunca toca o índice do `mouthSmile`, então o sorriso permanece
+ * durante a fala: a boca abre com o `jawOpen` e os cantos continuam
+ * levantados. Se ficar forte ou fraco demais no navegador real, o
+ * ajuste é só este valor.
  */
-export const BASE_SMILE_WEIGHT = 0.8;
+export const BASE_SMILE_WEIGHT = 1.0;
 
 /**
  * Escreve o sorriso base numa lista de meshes (simétrico primeiro, em

@@ -284,6 +284,29 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 - Descer o fundo até a linha dos ombros inteira (~1,25) — rejeitado: é o enquadramento cabeça-e-ombros da decisão 15, que traz o peito de volta ao quadro; o pedido é só um pedaço do ombro.
 - Zerar o idle no close-up — rejeitado: o Wesley pediu menos balanço, não um avatar parado; o defeito original da 4.1 era justamente o avatar parado.
 
+**Nota:** o sorriso, o idle e o olhar desta decisão foram ajustados pela decisão 18 — o Wesley achou que ela ainda flutua demais, que devia sorrir mais, que a boca devia abrir bem mais ao falar e que ela devia olhar para a frente, para o usuário; a respiração vai para ±0,005, o pitch para ±0,01 rad, o yaw para ±0,03 rad, o sorriso para 1,0 e o ganho do `jawOpen` para 2.
+
+### 18. Idle quase parado + sorriso máximo + boca bem aberta + olhar para a frente
+
+**Decisão:** quatro ajustes no avatar, pedidos por Wesley em 2026-12-10 (10:18 -03), com o `b332da1` no ar: (1) **o idle fica quase parado na vertical** — a respiração vai de ±0,01 para ±0,005 e o pitch da cabeça de ±0,03 para ±0,01 rad; (2) **o sorriso vai para o máximo** — `BASE_SMILE_WEIGHT` de 0,8 para 1,0; (3) **a boca abre bem mais ao falar** — o ganho do lip-sync (`JAW_GAIN`) dobra de 1 para 2; (4) **ela olha para a frente, para o usuário** — o yaw da cabeça cai de ±0,12 para ±0,03 rad.
+
+**(1) Idle quase parado.** O Wesley ainda achou que ela flutua demais — a respiração de ±0,01 já era só ~2,6% do quadro no close-up, mas o balanço vertical continua perceptível, e o pitch de ±0,03 rad soma a ele. A respiração vai para ±0,005 (~1,3% do quadro) e o pitch para ±0,01 rad (~0,6°) — quase parada na vertical, só um fio de movimento para não parecer estátua. O piscar continua normal (não é movimento vertical contínuo) e o `prefers-reduced-motion` continua zerando tudo.
+
+**(2) Sorriso máximo.** Terceiro pedido seguido de mais sorriso — o 0,8 ainda pareceu pouco — então o peso vai para 1,0, o máximo do morph. A ressalva da decisão 15 agora é quase certeza: em 1,0 o sorriso ARKit abre a boca e mostra os dentes; é o comportamento esperado do pedido, e a verificação 4.1 no navegador real é quem confirma se fica um sorriso grande ou uma careta; se virar careta, o peso volta para baixo. O log `[LiliAvatar] sorriso base:` passa a mostrar `1`.
+
+**(3) Boca bem aberta ao falar.** O lip-sync por amplitude mapeava o nível de áudio (RMS 0–1) direto para o `jawOpen` (ganho 1), mas o RMS real da fala fica em ~0,1–0,4 (seno em escala cheia ≈ 0,7) — na prática a boca mal abria. Com `JAW_GAIN = 2`, um nível alto (0,45) vira `jawOpen` 0,9 e a boca satura em 1 a partir de 0,5: falando alto, a boca abre bem mais. A suavização por quadro (`JAW_SMOOTHING = 0,35`, média móvel exponencial) não muda — a boca não pode ficar tremendo. O sorriso continua constante durante a fala (decisão 17): a boca abre com o `jawOpen` e os cantos continuam levantados.
+
+**(4) Olhar para a frente.** O yaw de ±0,12 rad (~7°) fazia a cabeça passar boa parte do tempo olhando para os lados, e o pitch para baixo — não para quem está na frente da tela. Com yaw ±0,03 rad (~1,7°) e pitch ±0,01 rad, a cabeça fica voltada para a câmera/usuário quase o tempo todo, com só um fio de movimento lateral. A pose de repouso do modelo já é de frente para a câmera e nada mais desvia o olhar: o `useFrame` só escreve o yaw/pitch do idle na cabeça (ou no grupo, sem osso de cabeça) e os ossos dos olhos não são controlados — de frente, os olhos olham para a frente. Não precisa controlar os ossos dos olhos.
+
+**Racional:** os quatro pedidos são o mesmo ajuste fino do close-up aprovado: no close-up, qualquer movimento vertical é magnificado (a janela tem só ~0,38 de altura), a expressão e a boca são o que o Wesley vê o tempo todo, e o olhar para os lados quebra a sensação de que ela fala com quem está na tela. Nada muda no enquadramento, no container ou no modo Reels 9:16.
+
+**Alternativas consideradas:**
+
+- Zerar o idle (respiração e cabeça em zero) — rejeitado: o Wesley pediu menos balanço, não um avatar parado; o defeito original da 4.1 era justamente o avatar parado.
+- Controlar os ossos dos olhos para fixar o olhar — rejeitado: desnecessário; a cabeça de frente já faz os olhos olharem para a frente, e o rig pode nem expor os olhos como ossos separados.
+- Ganho da boca maior que 2 (ex.: 3) — rejeitado: saturaria a boca totalmente aberta já em nível moderado (~0,33) e a variação de amplitude (a boca abrir mais nos picos) sumiria.
+- Sorriso animado por código (variando com o estado) — rejeitado (de novo): o pedido é uma expressão constante e máxima, inclusive falando.
+
 ## Risks / Trade-offs
 
 - **A semelhança do modelo gerado é incerta** → Mitigação: a aprovação escolhe a ferramenta (Avaturn primeiro, RPM como alternativa); a tarefa 0.1 prevê avaliar o modelo gerado antes de qualquer código e, se nenhum convencer, o plano B (opção E, foto animada) é registrado — a change não promete um rosto idêntico.

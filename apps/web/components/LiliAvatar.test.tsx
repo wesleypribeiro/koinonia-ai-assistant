@@ -179,7 +179,7 @@ describe("LiliAvatar", () => {
     mockedLoad.mockResolvedValue({ scene } as never);
     render(<LiliAvatar state="idle" getLevel={() => 0} />);
     await screen.findByTestId("avatar-canvas");
-    await waitFor(() => expect(mesh.morphTargetInfluences?.[0]).toBe(0.8));
+    await waitFor(() => expect(mesh.morphTargetInfluences?.[0]).toBe(1));
     // A boca não é tocada pelo sorriso.
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
   });
@@ -204,7 +204,7 @@ describe("LiliAvatar", () => {
     mockedLoad.mockResolvedValue({ scene } as never);
     render(<LiliAvatar state="idle" getLevel={() => 0} />);
     await screen.findByTestId("avatar-canvas");
-    await waitFor(() => expect(face.morphTargetInfluences?.[1]).toBe(0.8));
+    await waitFor(() => expect(face.morphTargetInfluences?.[1]).toBe(1));
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 

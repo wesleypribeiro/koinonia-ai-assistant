@@ -13,8 +13,14 @@
  * trabalho futuro, fora do MVP).
  */
 
-/** Ganho da boca: nível 1 → `jawOpen` no máximo. */
-const JAW_GAIN = 1;
+/**
+ * Ganho da boca: o nível de áudio (RMS 0–1, ver `lib/audio-level.ts`)
+ * raramente passa de ~0,4 na fala real (seno em escala cheia ≈ 0,7),
+ * então ganho 1 mal abria a boca. Ganho 2 faz nível 0,45 → `jawOpen`
+ * 0,9 (boca bem aberta em nível alto, pedido do Wesley em 2026-12-10,
+ * decisão 18) e satura em 1 a partir de 0,5.
+ */
+const JAW_GAIN = 2;
 
 /** Suavização por quadro da boca (média móvel exponencial). */
 const JAW_SMOOTHING = 0.35;
@@ -32,9 +38,12 @@ const BREATH_PERIOD_MS = 4000;
  * a janela visível tem só ~0,38 de altura: 0,03 é ~8% do quadro e o
  * movimento vertical vira flutuação (feedback do Wesley em 2026-12-10,
  * decisão 17). De volta a ±0,01: ~2,6% do quadro — perceptível como
- * "viva", sem balanço vertical evidente.
+ * "viva", sem balanço vertical evidente. Mas o Wesley ainda achou que
+ * ela flutua demais (2026-12-10, decisão 18): ±0,005 é ~1,3% do
+ * quadro — quase parada na vertical, só um fio de movimento para não
+ * parecer estátua.
  */
-const BREATH_AMPLITUDE = 0.01;
+const BREATH_AMPLITUDE = 0.005;
 
 /** Intervalo entre piscadas, em milissegundos. */
 const BLINK_CYCLE_MS = 3600;
@@ -50,11 +59,18 @@ const BLINK_DURATION_MS = 140;
  * quem escuta — sem virar aceno. O pitch era 0,06 rad (~3,5°), mas no
  * close-up o balanço vertical da cabeça soma com a respiração e pesa
  * na sensação de flutuação (decisão 17): de volta a 0,03 rad (~1,7°),
- * o mesmo valor original — o yaw lateral continua em 0,12, porque o
- * movimento lateral não é o problema.
+ * o mesmo valor original. Mas o Wesley achou que ela ainda flutua
+ * demais e que ela devia olhar para a frente, para o usuário
+ * (2026-12-10, decisão 18): o yaw cai para 0,03 rad (~1,7°) e o pitch
+ * para 0,01 rad (~0,6°) — a cabeça fica voltada para a câmera quase
+ * o tempo todo, com só um fio de movimento lateral e vertical. A pose
+ * de repouso do modelo já é de frente para a câmera e nada mais desvia
+ * o olhar (o `useFrame` só escreve yaw/pitch do idle na cabeça; os
+ * ossos dos olhos não são controlados — de frente, os olhos olham
+ * para a frente).
  */
-const HEAD_YAW_AMPLITUDE = 0.12;
-const HEAD_PITCH_AMPLITUDE = 0.03;
+const HEAD_YAW_AMPLITUDE = 0.03;
+const HEAD_PITCH_AMPLITUDE = 0.01;
 
 /**
  * Mapeia o nível de áudio (0 a 1) para o peso do blendshape `jawOpen`
@@ -69,7 +85,9 @@ export function levelToJawOpen(level: number, reducedMotion: boolean): number {
   if (!Number.isFinite(level)) {
     return 0;
   }
-  return Math.min(1, Math.max(0, level)) * JAW_GAIN;
+  // O ganho dobra o nível antes do limite: nível 0,45 → 0,9 e a boca
+  // satura em 1 a partir de 0,5.
+  return Math.min(1, Math.max(0, level) * JAW_GAIN);
 }
 
 /**
