@@ -27,10 +27,14 @@ const BREATH_PERIOD_MS = 4000;
  *
  * O modelo é enquadrado com altura 1,7 e renderizado em ~240–320 px,
  * então 1 unidade vale ~140–190 px: 0,01 deslocava só 1–2 px (invisível
- * na verificação 4.1) e 0,03 desloca ~4–6 px — visível como respiração,
- * mas só ~1,8% da altura do corpo, ou seja, ainda um repouso natural.
+ * na verificação 4.1) e 0,03 desloca ~4–6 px — visível como respiração
+ * em plano aberto, mas só ~1,8% da altura do corpo. No close-up, porém,
+ * a janela visível tem só ~0,38 de altura: 0,03 é ~8% do quadro e o
+ * movimento vertical vira flutuação (feedback do Wesley em 2026-12-10,
+ * decisão 17). De volta a ±0,01: ~2,6% do quadro — perceptível como
+ * "viva", sem balanço vertical evidente.
  */
-const BREATH_AMPLITUDE = 0.03;
+const BREATH_AMPLITUDE = 0.01;
 
 /** Intervalo entre piscadas, em milissegundos. */
 const BLINK_CYCLE_MS = 3600;
@@ -42,11 +46,15 @@ const BLINK_DURATION_MS = 140;
  * Amplitude máxima da rotação da cabeça, em radianos.
  *
  * 0,05 rad (~3°) era imperceptível na verificação 4.1; 0,12 rad de yaw
- * (~7°) e 0,06 rad de pitch (~3,5°) são um balanço suave e visível,
- * dentro do movimento natural de quem escuta — sem virar aceno.
+ * (~7°) é um balanço suave e visível, dentro do movimento natural de
+ * quem escuta — sem virar aceno. O pitch era 0,06 rad (~3,5°), mas no
+ * close-up o balanço vertical da cabeça soma com a respiração e pesa
+ * na sensação de flutuação (decisão 17): de volta a 0,03 rad (~1,7°),
+ * o mesmo valor original — o yaw lateral continua em 0,12, porque o
+ * movimento lateral não é o problema.
  */
 const HEAD_YAW_AMPLITUDE = 0.12;
-const HEAD_PITCH_AMPLITUDE = 0.06;
+const HEAD_PITCH_AMPLITUDE = 0.03;
 
 /**
  * Mapeia o nível de áudio (0 a 1) para o peso do blendshape `jawOpen`

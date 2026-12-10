@@ -47,13 +47,13 @@ describe("smoothJawOpen", () => {
 });
 
 describe("breathOffset", () => {
-  it("começa em zero e tem amplitude visível", () => {
+  it("começa em zero e tem amplitude contida", () => {
     expect(breathOffset(0)).toBe(0);
-    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(breathOffset(1000))).toBeLessThanOrEqual(0.01);
   });
 
   it("atinge o máximo em um quarto do ciclo", () => {
-    expect(breathOffset(1000)).toBeCloseTo(0.03, 10);
+    expect(breathOffset(1000)).toBeCloseTo(0.01, 10);
   });
 });
 
@@ -75,7 +75,10 @@ describe("headRotation", () => {
   it("é uma rotação visível, mas natural", () => {
     const { yaw, pitch } = headRotation(1000);
     expect(Math.abs(yaw)).toBeLessThanOrEqual(0.12);
-    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.06);
+    // O pitch voltou a 0,03: no close-up, o balanço vertical da cabeça
+    // soma com a respiração e pesa na sensação de flutuação — o yaw
+    // lateral continua em 0,12.
+    expect(Math.abs(pitch)).toBeLessThanOrEqual(0.03);
   });
 
   it("começa sem rotação horizontal", () => {

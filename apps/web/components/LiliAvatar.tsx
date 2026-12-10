@@ -46,8 +46,10 @@ import type { OrbState } from "./AudioOrb";
  * braços são baixados ao lado do corpo ao carregar o modelo
  * (`poseArmsDown` gira os ombros pela direção real do braço no
  * espaço do mundo, sem assumir os eixos locais do rig), mesmo fora
- * do quadro. Um sorriso visível e constante (`mouthSmile`, 0,55)
- * é a expressão de repouso do rosto.
+ * do quadro. Um sorriso bem exagerado e constante (`mouthSmile`, 0,8)
+ * é a expressão de repouso do rosto — e permanece durante a fala,
+ * porque o loop por quadro só escreve nos índices de `jawOpen` e de
+ * piscar, nunca no do sorriso.
  *
  * A renderização real só pode ser validada num navegador com WebGL
  * (tarefa 4.1); em jsdom, os testes usam o loader e o Canvas falsos.
@@ -269,8 +271,8 @@ export default function LiliAvatar({
         <div aria-hidden="true" className="h-full w-full">
           {/*
             Posição padrão da câmera para o modelo padrão (altura 1,7,
-            base em y = 0): mira (1,428 + 1,7) / 2 = 1,56 e distância
-            0,17 / tan(17,5°) ≈ 0,54 — os mesmos valores que
+            base em y = 0): mira (1,394 + 1,7) / 2 = 1,55 e distância
+            0,19 / tan(17,5°) ≈ 0,61 — os mesmos valores que
             `computeHeadshotFraming` calcula da bounding box real
             assim que o modelo carrega (o efeito em `AvatarScene`
             recalcula).
@@ -278,7 +280,7 @@ export default function LiliAvatar({
           <Canvas
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: true }}
-            camera={{ position: [0, 1.56, 0.54], fov: AVATAR_CAMERA_FOV }}
+            camera={{ position: [0, 1.55, 0.61], fov: AVATAR_CAMERA_FOV }}
           >
             <AvatarScene
               gltf={model}

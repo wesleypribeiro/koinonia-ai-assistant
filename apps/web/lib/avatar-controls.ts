@@ -43,21 +43,27 @@ export const AVATAR_CAMERA_FOV = 35;
  * `computeHeadshotFraming`), o fundo do quadro é a própria base da
  * janela vezes a margem — não desce mais para o alto do peito, como
  * no enquadramento cabeça-e-ombros (decisão 15 do `design.md`,
- * abandonado pela decisão 16).
+ * abandonado pela decisão 16). A fração é 0,82 (não 0,80): é ela que
+ * produz os valores esperados no console — fundo ~1,36, distância
+ * ~0,61, mira ~1,55 — porque o fundo visível é mira menos
+ * meia-altura com margem, não a base da janela; com 0,80 o fundo
+ * ficaria em ~1,32 e a distância em ~0,67 (decisão 17).
  */
-const HEADSHOT_FRACTION = 0.84;
+const HEADSHOT_FRACTION = 0.82;
 
 /**
  * Folga ao redor do enquadramento (a cabeça não encosta no topo do
  * quadro): a meia-dimensão visível é a da janela vezes esta margem. A
- * janela vertical é estreita (meia-janela 0,136), então a respiração
- * do idle (±0,03 na vertical) pesa: o valor mínimo é 1,22 —
- * (0,136 + 0,03) / 0,136 — para a cabeça não cortar no pico da
- * respiração (topo 1,73). Com 1,25 o teto visível fica em ~1,73 (a
- * folga é de ~0,004 no pico; o topo da caixa inclui o cabelo, então
- * a coroa real tem mais folga) e o fundo em ~1,39 — a linha dos
- * ombros (~1,45) continua visível perto da base mesmo no vale da
- * respiração (~1,42).
+ * janela vertical é estreita (meia-janela 0,153), então a respiração
+ * do idle (±0,01 na vertical) pesa pouco: o valor mínimo é 1,07 —
+ * (0,153 + 0,01) / 0,153 — para a cabeça não cortar no pico da
+ * respiração (topo 1,71). Com 1,25 o teto visível fica em ~1,74 (a
+ * folga é de ~0,03 no pico; o topo da caixa inclui o cabelo, então
+ * a coroa real tem mais folga) e o fundo em ~1,36 — a linha dos
+ * ombros (~1,45) fica visível perto da base mesmo no vale da
+ * respiração (~1,44), e o fundo desceu o suficiente para entrar um
+ * pedaço do ombro no quadro (decisão 17), sem chegar perto da linha
+ * dos seios (~1,275).
  */
 const FRAME_MARGIN = 1.25;
 
@@ -86,8 +92,8 @@ export type HeadshotFraming = {
  * sempre inclui a parte de cima do peito, e os braços ficam cortados
  * na borda — o pior dos dois mundos (decisão 16 do `design.md`).
  *
- * No modelo padrão a janela visível é [~1,39, ~1,73] (mira 1,56,
- * distância ~0,54) e a cabeça ocupa ~60–65% da altura do quadro. NÃO
+ * No modelo padrão a janela visível é [~1,36, ~1,74] (mira 1,55,
+ * distância ~0,61) e a cabeça ocupa ~55% da altura do quadro. NÃO
  * se usa `box.size.x` aqui: a caixa inclui os braços em pose T (o
  * `Box3.setFromObject` não considera a pose dos ossos) e é larga
  * demais para os ombros. A pose dos braços não entra neste cálculo —
@@ -468,17 +474,24 @@ const SMILE_LEFT_NAMES = ["mouthsmileleft"];
 const SMILE_RIGHT_NAMES = ["mouthsmileright"];
 
 /**
- * Peso do sorriso base (expressão de repouso): 0,55. No ARKit, 1,0 é
- * um sorrisão de boca aberta; 0,55 é um sorriso visível de boca
- * fechada — o 0,35 anterior (decisão 15) não aparecia quase nada no
- * navegador real (feedback do Wesley em 2026-12-10), então o peso
- * subiu para 0,55 (decisão 16). É um peso estático, escrito uma única
- * vez ao carregar o modelo: não compete com a boca (`jawOpen`) nem
- * com o piscar, que escrevem em índices de morph diferentes no mesmo
- * mesh. Se ficar forte ou fraco demais no navegador real, o ajuste é
- * só este valor.
+ * Peso do sorriso base (expressão de repouso): 0,8. No ARKit, 1,0 é
+ * um sorrisão de boca aberta; 0,55 era um sorriso visível de boca
+ * fechada, mas o Wesley achou que ela "não está sorrindo quase
+ * nada" no print do `c4f66fe` e pediu um sorriso bem exagerado,
+ * inclusive falando (decisão 17) — então o peso sobe para 0,8. A
+ * ressalva da decisão 15 continua valendo e agora é o comportamento
+ * esperado do pedido: acima de ~0,5 o sorriso ARKit pode começar a
+ * abrir a boca e mostrar os dentes — a verificação 4.1 no navegador
+ * real confirma se 0,8 fica bom; se abrir a boca demais ou virar
+ * careta, o peso volta para baixo. É um peso estático, escrito uma
+ * única vez ao carregar o modelo: não compete com a boca (`jawOpen`)
+ * nem com o piscar, que escrevem em índices de morph diferentes no
+ * mesmo mesh — e o loop por quadro (`useFrame`) nunca toca o índice
+ * do `mouthSmile`, então o sorriso permanece durante a fala: a boca
+ * abre com o `jawOpen` e os cantos continuam levantados. Se ficar
+ * forte ou fraco demais no navegador real, o ajuste é só este valor.
  */
-export const BASE_SMILE_WEIGHT = 0.55;
+export const BASE_SMILE_WEIGHT = 0.8;
 
 /**
  * Escreve o sorriso base numa lista de meshes (simétrico primeiro, em

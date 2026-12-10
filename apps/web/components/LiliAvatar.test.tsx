@@ -83,7 +83,7 @@ describe("LiliAvatar", () => {
   it("enquadra em close-up ao carregar o modelo", async () => {
     // Cena com a caixa do modelo padrão: 1,7 de altura, base em y = 0,
     // envergadura 1,7 (braços em T). A distância vem só da janela
-    // vertical clavícula–cabeça (~0,54, mira 1,56) — sem termo
+    // vertical clavícula–cabeça (~0,61, mira 1,55) — sem termo
     // horizontal de largura dos ombros.
     const scene = new THREE.Group();
     const mesh = new THREE.Mesh(
@@ -99,21 +99,21 @@ describe("LiliAvatar", () => {
     const positionArgs = mockCameraPositionSet.mock.calls[0];
     expect(positionArgs).toBeDefined();
     expect(positionArgs?.[0]).toBeCloseTo(0, 5);
-    expect(positionArgs?.[1]).toBeCloseTo(1.56, 2);
-    expect(positionArgs?.[2]).toBeCloseTo(0.54, 2);
+    expect(positionArgs?.[1]).toBeCloseTo(1.55, 2);
+    expect(positionArgs?.[2]).toBeCloseTo(0.61, 2);
     const lookAtArgs = mockCameraLookAt.mock.calls[0];
     expect(lookAtArgs).toBeDefined();
     // `lookAt` recebe o alvo como um único `Vector3`.
     const lookAtTarget = lookAtArgs?.[0] as THREE.Vector3 | undefined;
     expect(lookAtTarget?.x).toBeCloseTo(0, 5);
-    expect(lookAtTarget?.y).toBeCloseTo(1.56, 2);
+    expect(lookAtTarget?.y).toBeCloseTo(1.55, 2);
     expect(lookAtTarget?.z).toBeCloseTo(0, 5);
   });
 
   it("ignora os ossos dos ombros no enquadramento", async () => {
     // Regressão das correções 6a318df/c4b1961: a largura dos ombros
     // não entra mais no cálculo da distância — ela vem só da janela
-    // vertical clavícula–cabeça — então a distância é ~0,54 com ou
+    // vertical clavícula–cabeça — então a distância é ~0,61 com ou
     // sem os ossos na cena, e as origens juntas perto da clavícula
     // (±0,18) não afetam o enquadramento.
     const scene = new THREE.Group();
@@ -135,8 +135,8 @@ describe("LiliAvatar", () => {
     await screen.findByTestId("avatar-canvas");
     await waitFor(() => expect(mockCameraLookAt).toHaveBeenCalled());
     const positionArgs = mockCameraPositionSet.mock.calls[0];
-    expect(positionArgs?.[1]).toBeCloseTo(1.56, 2);
-    expect(positionArgs?.[2]).toBeCloseTo(0.54, 2);
+    expect(positionArgs?.[1]).toBeCloseTo(1.55, 2);
+    expect(positionArgs?.[2]).toBeCloseTo(0.61, 2);
   });
 
   it("registra o enquadramento no console ao carregar o modelo", async () => {
@@ -161,9 +161,9 @@ describe("LiliAvatar", () => {
       fundoJanela: number;
       miraY: number;
     };
-    expect(values.distância).toBeCloseTo(0.54, 2);
-    expect(values.fundoJanela).toBeCloseTo(1.39, 2);
-    expect(values.miraY).toBeCloseTo(1.56, 2);
+    expect(values.distância).toBeCloseTo(0.61, 2);
+    expect(values.fundoJanela).toBeCloseTo(1.36, 2);
+    expect(values.miraY).toBeCloseTo(1.55, 2);
     info.mockRestore();
   });
 
@@ -179,7 +179,7 @@ describe("LiliAvatar", () => {
     mockedLoad.mockResolvedValue({ scene } as never);
     render(<LiliAvatar state="idle" getLevel={() => 0} />);
     await screen.findByTestId("avatar-canvas");
-    await waitFor(() => expect(mesh.morphTargetInfluences?.[0]).toBe(0.55));
+    await waitFor(() => expect(mesh.morphTargetInfluences?.[0]).toBe(0.8));
     // A boca não é tocada pelo sorriso.
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
   });
@@ -204,7 +204,7 @@ describe("LiliAvatar", () => {
     mockedLoad.mockResolvedValue({ scene } as never);
     render(<LiliAvatar state="idle" getLevel={() => 0} />);
     await screen.findByTestId("avatar-canvas");
-    await waitFor(() => expect(face.morphTargetInfluences?.[1]).toBe(0.55));
+    await waitFor(() => expect(face.morphTargetInfluences?.[1]).toBe(0.8));
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 
