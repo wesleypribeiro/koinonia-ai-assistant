@@ -34,91 +34,72 @@ const TARGET_HEIGHT = 1.7;
 export const AVATAR_CAMERA_FOV = 35;
 
 /**
- * Fração da altura do modelo onde fica a base do plano de busto: o
- * corte fica logo acima dos seios, no alto do peito (a linha dos seios
- * fica perto de 0,75×altura e a dos ombros perto de 0,85×altura) —
- * então a janela vai daqui até o topo da cabeça. A base é o ponto de
- * partida da janela vertical; quando a largura dos ombros manda na
- * distância (ver `computeBustFraming`), o fundo do quadro desce
- * abaixo daqui, para o alto do peito — o compromisso do enquadramento
- * cabeça-e-ombros num quadro quadrado (decisão 15 do `design.md`).
+ * Fração da altura do modelo onde fica a base do close-up: o corte
+ * fica na clavícula (a linha dos ombros fica perto de 0,85×altura e a
+ * dos seios perto de 0,75×altura) — então a janela vai daqui até o
+ * topo da cabeça, com cabeça + pescoço + linha dos ombros e sem
+ * peito nem braços no quadro. A base é o ponto de partida da janela
+ * vertical e, como a distância vem só dela (ver
+ * `computeHeadshotFraming`), o fundo do quadro é a própria base da
+ * janela vezes a margem — não desce mais para o alto do peito, como
+ * no enquadramento cabeça-e-ombros (decisão 15 do `design.md`,
+ * abandonado pela decisão 16).
  */
-const BUST_FRACTION = 0.8;
+const HEADSHOT_FRACTION = 0.84;
 
 /**
  * Folga ao redor do enquadramento (a cabeça não encosta no topo do
  * quadro): a meia-dimensão visível é a da janela vezes esta margem. A
- * janela vertical é estreita (meia-janela 0,17), então a respiração do
- * idle (±0,03 na vertical) pesa: o valor mínimo é 1,18 —
- * (0,17 + 0,03) / 0,17 — para a cabeça não cortar no pico da
- * respiração (topo 1,73). Com 1,25 sobra ~0,01 de folga no topo
- * quando a vertical manda na distância; quando os ombros mandam, a
- * folga vertical é maior ainda (a distância é o máximo das duas) e o
- * fundo do quadro desce para o alto do peito (ver `computeBustFraming`).
+ * janela vertical é estreita (meia-janela 0,136), então a respiração
+ * do idle (±0,03 na vertical) pesa: o valor mínimo é 1,22 —
+ * (0,136 + 0,03) / 0,136 — para a cabeça não cortar no pico da
+ * respiração (topo 1,73). Com 1,25 o teto visível fica em ~1,73 (a
+ * folga é de ~0,004 no pico; o topo da caixa inclui o cabelo, então
+ * a coroa real tem mais folga) e o fundo em ~1,39 — a linha dos
+ * ombros (~1,45) continua visível perto da base mesmo no vale da
+ * respiração (~1,42).
  */
 const FRAME_MARGIN = 1.25;
 
-/**
- * Largura externa dos ombros (de deltóide a deltóide), estimada por
- * antropometria: ~0,26×altura (0,44 no modelo padrão de 1,7 m — a
- * meia-largura dos ombros ~0,22 que os testes de enquadramento usam
- * como referência). É a referência horizontal do enquadramento:
- * medir a largura pelas origens dos ossos `LeftShoulder`/
- * `RightShoulder` subestima a largura externa — no rig do Avaturn as
- * origens ficam juntas, perto da clavícula (~0,2–0,26), e com ela a
- * meia-largura nunca superava a da janela vertical, então a câmera
- * nunca afastava (foi o que a correção `6a318df` encontrou no
- * navegador real: o código rodou, mas o enquadramento não mudou).
- * Não se usa `box.size.x`: a caixa inclui os braços em pose T e é
- * larga demais para os ombros.
- */
-const SHOULDER_WIDTH_FRACTION = 0.26;
-
-export type BustFraming = {
+export type HeadshotFraming = {
   /** Posição da câmera, na frente do modelo e na altura da mira. */
   position: THREE.Vector3;
-  /** Ponto para onde a câmera olha: o centro da região peito–cabeça. */
+  /** Ponto para onde a câmera olha: o centro da região clavícula–cabeça. */
   target: THREE.Vector3;
   /** Distância da câmera ao alvo (para o log de diagnóstico). */
   distance: number;
-  /** Largura externa dos ombros usada no cálculo (referência antropométrica). */
-  shoulderWidth: number;
+  /** Fundo visível do quadro (mira menos a meia-altura visível). */
+  bottomY: number;
 };
 
 /**
- * Enquadramento cabeça-e-ombros a partir da bounding box do modelo já
+ * Enquadramento de close-up a partir da bounding box do modelo já
  * enquadrado por `frameAvatar` (base em y = 0, altura ~1,7): a janela
- * vertical vai do alto do peito (corte acima dos seios) até o topo da
- * cabeça, com folga. O quadro é quadrado, então a meia-largura visível
- * é igual à meia-altura visível — e a distância da câmera passa a ser
- * o máximo entre a distância da janela vertical e a da largura externa
- * dos ombros (com a mesma margem), para os ombros caberem no quadro
- * na horizontal. Com isso, o fundo do quadro desce abaixo da base da
- * janela, para o alto do peito (perto da linha dos seios, ~1,25 no
- * modelo padrão): ombros visíveis e corte acima dos seios não cabem
- * juntos num quadro quadrado — é o compromisso do enquadramento
- * cabeça-e-ombros (decisão 15 do `design.md`).
+ * vertical vai da clavícula até o topo da cabeça, com folga — cabeça
+ * + pescoço + linha dos ombros, sem peito nem braços no quadro. A
+ * distância da câmera vem SÓ da janela vertical: num retrato os
+ * ombros são cortados nas laterais do quadro, e isso é o
+ * comportamento esperado — não há termo horizontal de largura dos
+ * ombros no cálculo. Por isso o enquadramento cabeça-e-ombros
+ * (decisão 15) foi abandonado: no quadro quadrado, ombros totalmente
+ * visíveis obrigam uma janela vertical de ~0,55 cujo fundo (~1,25)
+ * sempre inclui a parte de cima do peito, e os braços ficam cortados
+ * na borda — o pior dos dois mundos (decisão 16 do `design.md`).
  *
- * A largura externa dos ombros é a estimativa antropométrica de
- * ~0,26×altura (`SHOULDER_WIDTH_FRACTION`, 0,44 no modelo padrão) —
- * não a distância entre as origens dos ossos dos ombros, que ficam
- * juntas perto da clavícula e subestimam a largura externa: com ela,
- * a meia-largura nunca superava a da janela vertical e a distância
- * ficava sempre na vertical (0,67), sem afastar a câmera — foi o que
- * a correção `6a318df` encontrou no navegador real, e o "0,88" dela
- * era valor de cenário de teste, não do modelo real. NÃO se usa
- * `box.size.x` aqui: a caixa inclui os braços em pose T (o
+ * No modelo padrão a janela visível é [~1,39, ~1,73] (mira 1,56,
+ * distância ~0,54) e a cabeça ocupa ~60–65% da altura do quadro. NÃO
+ * se usa `box.size.x` aqui: a caixa inclui os braços em pose T (o
  * `Box3.setFromObject` não considera a pose dos ossos) e é larga
  * demais para os ombros. A pose dos braços não entra neste cálculo —
- * `poseArmsDown` baixa os braços antes do enquadramento, então no
- * quadro os braços aparecem ao lado do corpo, cortados na base do
- * quadro. Retorna null quando a caixa é vazia ou degenerada, ou o FOV
- * é inválido, e a câmera não deve ser tocada nesses casos.
+ * `poseArmsDown` baixa os braços antes do enquadramento, mas eles
+ * ficam fora do quadro. Retorna null quando a caixa é vazia ou
+ * degenerada, ou o FOV é inválido, e a câmera não deve ser tocada
+ * nesses casos.
  */
-export function computeBustFraming(
+export function computeHeadshotFraming(
   box: THREE.Box3,
   fovDegrees: number,
-): BustFraming | null {
+): HeadshotFraming | null {
   const size = new THREE.Vector3();
   box.getSize(size);
   if (
@@ -132,20 +113,17 @@ export function computeBustFraming(
   }
   const center = new THREE.Vector3();
   box.getCenter(center);
-  const bottomY = box.min.y + BUST_FRACTION * size.y;
+  const bottomY = box.min.y + HEADSHOT_FRACTION * size.y;
   const topY = box.max.y;
   const aimY = (bottomY + topY) / 2;
-  const shoulderOuterWidth = SHOULDER_WIDTH_FRACTION * size.y;
-  const halfHeight = ((topY - bottomY) / 2) * FRAME_MARGIN;
-  const halfWidth = (shoulderOuterWidth / 2) * FRAME_MARGIN;
-  const halfVisible = Math.max(halfHeight, halfWidth);
+  const halfVisible = ((topY - bottomY) / 2) * FRAME_MARGIN;
   const distance =
     halfVisible / Math.tan(THREE.MathUtils.degToRad(fovDegrees) / 2);
   return {
     position: new THREE.Vector3(center.x, aimY, center.z + distance),
     target: new THREE.Vector3(center.x, aimY, center.z),
     distance,
-    shoulderWidth: shoulderOuterWidth,
+    bottomY: aimY - halfVisible,
   };
 }
 
@@ -490,16 +468,17 @@ const SMILE_LEFT_NAMES = ["mouthsmileleft"];
 const SMILE_RIGHT_NAMES = ["mouthsmileright"];
 
 /**
- * Peso do sorriso base (expressão de repouso): 0,35. No ARKit, 1,0 é
- * um sorrisão de boca aberta; 0,35 é um sorriso gentil de boca
- * fechada — o suficiente para tirar a expressão séria sem parecer uma
- * risada constante. É um peso estático, escrito uma única vez ao
- * carregar o modelo: não compete com a boca (`jawOpen`) nem com o
- * piscar, que escrevem em índices de morph diferentes no mesmo mesh.
- * Se ficar forte ou fraco demais no navegador real, o ajuste é só
- * este valor.
+ * Peso do sorriso base (expressão de repouso): 0,55. No ARKit, 1,0 é
+ * um sorrisão de boca aberta; 0,55 é um sorriso visível de boca
+ * fechada — o 0,35 anterior (decisão 15) não aparecia quase nada no
+ * navegador real (feedback do Wesley em 2026-12-10), então o peso
+ * subiu para 0,55 (decisão 16). É um peso estático, escrito uma única
+ * vez ao carregar o modelo: não compete com a boca (`jawOpen`) nem
+ * com o piscar, que escrevem em índices de morph diferentes no mesmo
+ * mesh. Se ficar forte ou fraco demais no navegador real, o ajuste é
+ * só este valor.
  */
-export const BASE_SMILE_WEIGHT = 0.35;
+export const BASE_SMILE_WEIGHT = 0.55;
 
 /**
  * Escreve o sorriso base numa lista de meshes (simétrico primeiro, em

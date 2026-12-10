@@ -5,7 +5,7 @@ import {
   applyBlink,
   applyJaw,
   BASE_SMILE_WEIGHT,
-  computeBustFraming,
+  computeHeadshotFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -291,7 +291,7 @@ describe("frameAvatar", () => {
   });
 });
 
-describe("computeBustFraming", () => {
+describe("computeHeadshotFraming", () => {
   // Modelo padrão já enquadrado por `frameAvatar`: 1,7 de altura, base
   // em y = 0, envergadura 1,7 (braços em T).
   function standardBox(): THREE.Box3 {
@@ -301,28 +301,27 @@ describe("computeBustFraming", () => {
     );
   }
 
-  it("mira o centro da região peito–cabeça e aproxima a câmera", () => {
-    // A largura externa dos ombros é a estimativa antropométrica
-    // (~0,26×altura = 0,442): a meia-largura com margem é 0,27625 e
-    // manda na distância (0,88), acima da distância da janela vertical
-    // (0,67) — os ombros cabem no quadro.
-    const framing = computeBustFraming(standardBox(), 35);
+  it("mira o centro da janela clavícula–cabeça e aproxima a câmera", () => {
+    // A distância vem só da janela vertical (base 0,84×altura =
+    // 1,428, mira 1,56): meia-janela com margem 0,17 e distância
+    // ~0,54 — sem termo horizontal de largura dos ombros.
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     expect(framing.position.x).toBeCloseTo(0, 10);
-    expect(framing.position.y).toBeCloseTo(1.53, 10);
-    expect(framing.position.z).toBeCloseTo(0.88, 2);
+    expect(framing.position.y).toBeCloseTo(1.56, 2);
+    expect(framing.position.z).toBeCloseTo(0.54, 2);
     expect(framing.target.x).toBeCloseTo(0, 10);
-    expect(framing.target.y).toBeCloseTo(1.53, 10);
+    expect(framing.target.y).toBeCloseTo(1.56, 2);
     expect(framing.target.z).toBeCloseTo(0, 10);
-    expect(framing.distance).toBeCloseTo(0.88, 2);
-    expect(framing.shoulderWidth).toBeCloseTo(0.44, 2);
+    expect(framing.distance).toBeCloseTo(0.54, 2);
+    expect(framing.bottomY).toBeCloseTo(1.39, 2);
   });
 
-  it("a janela vertical cobre do alto do peito ao topo da cabeça", () => {
-    const framing = computeBustFraming(standardBox(), 35);
+  it("a janela visível vai da clavícula ao topo da cabeça", () => {
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
@@ -330,96 +329,93 @@ describe("computeBustFraming", () => {
     const halfHeight =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.36);
-    expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.7);
+    expect(framing.target.y - halfHeight).toBeCloseTo(1.39, 2);
+    expect(framing.target.y + halfHeight).toBeCloseTo(1.73, 2);
   });
 
-  it("o corte desce para o alto do peito quando os ombros mandam na distância", () => {
-    const framing = computeBustFraming(standardBox(), 35);
+  it("a janela NÃO desce até o alto do peito (regressão do c4b1961)", () => {
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
-    // Com os ombros cabendo na horizontal, o fundo do quadro desce
-    // abaixo da base da janela (1,36): o corte fica no alto do peito,
-    // perto da linha dos seios (1,275) — ombros visíveis e corte acima
-    // dos seios não cabem juntos num quadro quadrado (decisão 15).
-    // O fundo não desce até a cintura: fica na faixa do alto do
-    // peito, entre 1,24 e 1,30.
-    const halfHeight =
-      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
-      (framing.position.z - framing.target.z);
-    const bottom = framing.target.y - halfHeight;
-    expect(bottom).toBeLessThan(1.36);
-    expect(bottom).toBeGreaterThanOrEqual(1.24);
-    expect(bottom).toBeLessThanOrEqual(1.3);
+    // No enquadramento cabeça-e-ombros o fundo do quadro descia para
+    // ~1,25, perto da linha dos seios — e o peito aparecia grande no
+    // quadro. No close-up o fundo fica em ~1,39: abaixo da linha dos
+    // ombros (~1,45), então a linha dos ombros continua visível perto
+    // da base, e bem acima da linha dos seios (~1,275), então o peito
+    // fica fora do quadro.
+    expect(framing.bottomY).toBeGreaterThan(1.35);
+    expect(framing.bottomY).toBeLessThan(1.45);
+    expect(framing.bottomY).toBeCloseTo(1.39, 2);
   });
 
-  it("a janela horizontal cabe os ombros e a cabeça", () => {
-    const framing = computeBustFraming(standardBox(), 35);
+  it("os ombros são cortados nas laterais (esperado num retrato)", () => {
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
-    // Container quadrado: meia-largura visível = meia-altura visível.
-    // Os ombros (meia-largura ~0,22, com a margem 1,25) cabem no
-    // quadro e a cabeça (~0,11 de meia-largura) cabe com folga.
+    // Container quadrado: meia-largura visível = meia-altura visível
+    // (~0,17), menor que a meia-largura externa dos ombros (~0,22) —
+    // os ombros não cabem na horizontal e são cortados nas laterais;
+    // a cabeça (~0,11 de meia-largura) cabe com folga.
     const halfWidth =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    expect(halfWidth).toBeGreaterThanOrEqual(0.22 * 1.25);
+    expect(halfWidth).toBeLessThan(0.22);
     expect(halfWidth).toBeGreaterThan(0.11);
   });
 
   it("a janela cobre o topo da cabeça no pico da respiração", () => {
-    const framing = computeBustFraming(standardBox(), 35);
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     // A respiração do idle desloca o modelo ±0,03 na vertical: no pico,
-    // o topo da cabeça chega a 1,73 e, no vale, a base do peito desce
-    // a 1,33 — a janela precisa cobrir os dois extremos sem cortar a
-    // cabeça.
+    // o topo da cabeça chega a 1,73 e, no vale, a linha dos ombros
+    // desce a ~1,42 — a janela precisa cobrir os dois extremos sem
+    // cortar a cabeça nem tirar os ombros do quadro.
     const halfHeight =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.73);
-    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.33);
+    expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.42);
   });
 
-  it("a distância segue a largura antropométrica e escala com a altura", () => {
-    // Modelo mais baixo (1,6 de altura): largura externa 0,416,
-    // meia-largura com margem 0,26 e distância ~0,82; a mira é o
-    // centro da janela peito–cabeça (1,44).
+  it("a distância vem só da janela vertical e escala com a altura", () => {
+    // Modelo mais baixo (1,6 de altura): base 1,344, mira 1,47,
+    // meia-janela com margem 0,16 e distância ~0,51.
     const box = new THREE.Box3(
       new THREE.Vector3(-0.8, 0, -0.2),
       new THREE.Vector3(0.8, 1.6, 0.2),
     );
-    const framing = computeBustFraming(box, 35);
+    const framing = computeHeadshotFraming(box, 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
-    expect(framing.target.y).toBeCloseTo(1.44, 10);
-    expect(framing.distance).toBeCloseTo(0.82, 2);
-    expect(framing.shoulderWidth).toBeCloseTo(0.42, 2);
+    expect(framing.target.y).toBeCloseTo(1.47, 2);
+    expect(framing.distance).toBeCloseTo(0.51, 2);
+    expect(framing.bottomY).toBeCloseTo(1.31, 2);
   });
 
-  it("a cabeça ocupa ~41% da altura do quadro", () => {
-    // A cabeça tem ~1/7,5 da altura (~0,23 no modelo padrão) e a
-    // altura visível do quadro é 2 × meia-largura com margem
-    // (~0,55): a cabeça preenche ~41% do quadro — bem maior que os
-    // ~25% do plano de busto apertado, sem virar close de rosto.
-    const framing = computeBustFraming(standardBox(), 35);
+  it("a cabeça ocupa ~60–65% da altura do quadro", () => {
+    // A cabeça (queixo ~1,47 à coroa ~1,68, ~0,21) sobre a altura
+    // visível do quadro (~0,34): ~62% do quadro — close-up de
+    // retrato, bem maior que os ~41% do cabeça-e-ombros.
+    const framing = computeHeadshotFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     const halfVisible =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) * framing.distance;
-    const headHeight = 1.7 / 7.5;
-    expect(headHeight / (2 * halfVisible)).toBeCloseTo(0.41, 2);
+    const headHeight = 0.21;
+    const ratio = headHeight / (2 * halfVisible);
+    expect(ratio).toBeGreaterThanOrEqual(0.6);
+    expect(ratio).toBeLessThanOrEqual(0.65);
   });
 
   it("acompanha o centro do modelo quando ele não está na origem", () => {
@@ -427,24 +423,24 @@ describe("computeBustFraming", () => {
       new THREE.Vector3(-0.55, 0.2, -0.2),
       new THREE.Vector3(1.15, 1.9, 0.2),
     );
-    const framing = computeBustFraming(box, 35);
+    const framing = computeHeadshotFraming(box, 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     expect(framing.position.x).toBeCloseTo(0.3, 10);
     expect(framing.target.x).toBeCloseTo(0.3, 10);
-    expect(framing.target.y).toBeCloseTo(1.73, 10);
+    expect(framing.target.y).toBeCloseTo(1.76, 2);
   });
 
   it("retorna null para caixa vazia ou degenerada e FOV inválido", () => {
-    expect(computeBustFraming(new THREE.Box3(), 35)).toBeNull();
+    expect(computeHeadshotFraming(new THREE.Box3(), 35)).toBeNull();
     const flat = new THREE.Box3(
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(1, 0, 1),
     );
-    expect(computeBustFraming(flat, 35)).toBeNull();
-    expect(computeBustFraming(standardBox(), 0)).toBeNull();
+    expect(computeHeadshotFraming(flat, 35)).toBeNull();
+    expect(computeHeadshotFraming(standardBox(), 0)).toBeNull();
   });
 });
 
@@ -454,7 +450,7 @@ describe("applyBaseSmile", () => {
     const mesh = morphMesh({ mouthSmile: 0, jawOpen: 1 });
     scene.add(mesh);
     expect(applyBaseSmile(scene)).toBe(BASE_SMILE_WEIGHT);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
     // A boca não é tocada pelo sorriso.
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
   });
@@ -463,17 +459,17 @@ describe("applyBaseSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouth_smile: 0 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(applyBaseSmile(scene)).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
   });
 
   it("usa os laterais quando não há mouthSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouthSmileLeft: 0, mouthSmileRight: 1 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[1]).toBe(0.35);
+    expect(applyBaseSmile(scene)).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0.55);
   });
 
   it("prefere o mouthSmile aos laterais", () => {
@@ -484,8 +480,8 @@ describe("applyBaseSmile", () => {
       mouthSmileRight: 2,
     });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(applyBaseSmile(scene)).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
     expect(mesh.morphTargetInfluences?.[1]).toBe(0);
     expect(mesh.morphTargetInfluences?.[2]).toBe(0);
   });
@@ -516,9 +512,9 @@ describe("applyBaseSmile", () => {
     applyBaseSmile(scene);
     applyJaw(control, 0.7);
     applyBlink(control, 0.5);
-    // Cada animação escreve só no seu índice: o sorriso fica em 0,35
+    // Cada animação escreve só no seu índice: o sorriso fica em 0,55
     // enquanto a boca abre e o piscar pesa.
-    expect(mesh.morphTargetInfluences?.[3]).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[3]).toBe(0.55);
     expect(mesh.morphTargetInfluences?.[0]).toBe(0.7);
     expect(mesh.morphTargetInfluences?.[1]).toBe(0.5);
     expect(mesh.morphTargetInfluences?.[2]).toBe(0.5);
@@ -528,9 +524,9 @@ describe("applyBaseSmile", () => {
     const scene = new THREE.Group();
     const mesh = morphMesh({ mouthSmile: 0 });
     scene.add(mesh);
-    expect(applyBaseSmile(scene)).toBe(0.35);
-    expect(applyBaseSmile(scene)).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(applyBaseSmile(scene)).toBe(0.55);
+    expect(applyBaseSmile(scene)).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
   });
 
   it("prefere o mesh do controle de boca", () => {
@@ -542,8 +538,8 @@ describe("applyBaseSmile", () => {
     scene.add(face, other);
     const control = findMouthControl(scene);
     expect(control.kind).toBe("morph");
-    expect(applyBaseSmile(scene, control)).toBe(0.35);
-    expect(face.morphTargetInfluences?.[1]).toBe(0.35);
+    expect(applyBaseSmile(scene, control)).toBe(0.55);
+    expect(face.morphTargetInfluences?.[1]).toBe(0.55);
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 
@@ -553,8 +549,8 @@ describe("applyBaseSmile", () => {
     const other = morphMesh({ mouthSmile: 0 });
     scene.add(face, other);
     const control = findMouthControl(scene);
-    expect(applyBaseSmile(scene, control)).toBe(0.35);
-    expect(other.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(applyBaseSmile(scene, control)).toBe(0.55);
+    expect(other.morphTargetInfluences?.[0]).toBe(0.55);
     expect(face.morphTargetInfluences?.[0]).toBe(0);
   });
 
@@ -566,8 +562,8 @@ describe("applyBaseSmile", () => {
     scene.add(jaw, mesh);
     const control = findMouthControl(scene);
     expect(control.kind).toBe("bone");
-    expect(applyBaseSmile(scene, control)).toBe(0.35);
-    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(applyBaseSmile(scene, control)).toBe(0.55);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.55);
   });
 
   it("prefere os laterais do controle ao simétrico de outro mesh", () => {
@@ -582,9 +578,9 @@ describe("applyBaseSmile", () => {
     const other = morphMesh({ mouthSmile: 0 });
     scene.add(face, other);
     const control = findMouthControl(scene);
-    expect(applyBaseSmile(scene, control)).toBe(0.35);
-    expect(face.morphTargetInfluences?.[1]).toBe(0.35);
-    expect(face.morphTargetInfluences?.[2]).toBe(0.35);
+    expect(applyBaseSmile(scene, control)).toBe(0.55);
+    expect(face.morphTargetInfluences?.[1]).toBe(0.55);
+    expect(face.morphTargetInfluences?.[2]).toBe(0.55);
     expect(other.morphTargetInfluences?.[0]).toBe(0);
   });
 });

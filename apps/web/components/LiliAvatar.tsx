@@ -9,7 +9,7 @@ import {
   applyBlink,
   applyJaw,
   AVATAR_CAMERA_FOV,
-  computeBustFraming,
+  computeHeadshotFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
@@ -38,14 +38,15 @@ import type { OrbState } from "./AudioOrb";
  * nenhum dos dois). O movimento idle (respiração, piscar, cabeça) é
  * procedural. Com `prefers-reduced-motion`, o avatar fica estático.
  *
- * O enquadramento é cabeça-e-ombros: a câmera mira o centro da
- * região peito–cabeça e a distância é o máximo entre a janela
- * vertical e a largura externa dos ombros estimada por antropometria
- * (ver `computeBustFraming`), para os ombros caberem no quadro — com
- * isso, o corte desce para o alto do peito. Os braços são baixados ao
- * lado do corpo ao carregar o modelo (`poseArmsDown` gira os ombros
- * pela direção real do braço no espaço do mundo, sem assumir os eixos
- * locais do rig). Um sorriso suave e constante (`mouthSmile`, 0,35)
+ * O enquadramento é um close-up (cabeça + pescoço + linha dos
+ * ombros, corte na clavícula): a câmera mira o centro da janela
+ * clavícula–cabeça e a distância vem só da janela vertical (ver
+ * `computeHeadshotFraming`) — os ombros são cortados nas laterais do
+ * quadro, como num retrato, e o peito e os braços ficam fora dele. Os
+ * braços são baixados ao lado do corpo ao carregar o modelo
+ * (`poseArmsDown` gira os ombros pela direção real do braço no
+ * espaço do mundo, sem assumir os eixos locais do rig), mesmo fora
+ * do quadro. Um sorriso visível e constante (`mouthSmile`, 0,55)
  * é a expressão de repouso do rosto.
  *
  * A renderização real só pode ser validada num navegador com WebGL
@@ -107,9 +108,9 @@ function AvatarScene({
   const headRef = useRef<THREE.Object3D | null>(null);
   const jawRef = useRef(0);
 
-  // Repousa os braços ao lado do corpo, enquadra o modelo (cabeça-e-
-  // ombros, com a largura externa dos ombros estimada por
-  // antropometria), aplica o sorriso base e descobre os controles de
+  // Repousa os braços ao lado do corpo, enquadra o modelo em
+  // close-up (cabeça + pescoço + linha dos ombros, corte na
+  // clavícula), aplica o sorriso base e descobre os controles de
   // animação, uma vez por modelo. A pose vem antes do enquadramento.
   // A câmera é posicionada a partir da bounding box real; sem
   // enquadramento válido, fica a posição padrão do `<Canvas>` e o
@@ -132,7 +133,7 @@ function AvatarScene({
       },
     });
     frameAvatar(gltf.scene);
-    const framing = computeBustFraming(
+    const framing = computeHeadshotFraming(
       new THREE.Box3().setFromObject(gltf.scene),
       AVATAR_CAMERA_FOV,
     );
@@ -143,12 +144,12 @@ function AvatarScene({
         framing.position.z,
       );
       camera.lookAt(framing.target);
-      // Diagnóstico imediato no console: distância, largura dos
-      // ombros e mira usados no enquadramento — o próximo teste no
-      // navegador mostra aqui se a câmera afastou de verdade.
+      // Diagnóstico imediato no console: distância, fundo da janela
+      // e mira usados no enquadramento — o próximo teste no navegador
+      // mostra aqui se o close-up cortou na clavícula de verdade.
       console.info("[LiliAvatar] enquadramento:", {
         distância: round2(framing.distance),
-        larguraOmbros: round2(framing.shoulderWidth),
+        fundoJanela: round2(framing.bottomY),
         miraY: round2(framing.target.y),
       });
     }
@@ -268,17 +269,16 @@ export default function LiliAvatar({
         <div aria-hidden="true" className="h-full w-full">
           {/*
             Posição padrão da câmera para o modelo padrão (altura 1,7,
-            base em y = 0): mira (1,36 + 1,7) / 2 = 1,53 e distância
-            0,27625 / tan(17,5°) ≈ 0,88 — os mesmos valores que
-            `computeBustFraming` calcula da bounding box real (com a
-            largura externa dos ombros estimada por antropometria)
+            base em y = 0): mira (1,428 + 1,7) / 2 = 1,56 e distância
+            0,17 / tan(17,5°) ≈ 0,54 — os mesmos valores que
+            `computeHeadshotFraming` calcula da bounding box real
             assim que o modelo carrega (o efeito em `AvatarScene`
             recalcula).
           */}
           <Canvas
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: true }}
-            camera={{ position: [0, 1.53, 0.88], fov: AVATAR_CAMERA_FOV }}
+            camera={{ position: [0, 1.56, 0.54], fov: AVATAR_CAMERA_FOV }}
           >
             <AvatarScene
               gltf={model}
