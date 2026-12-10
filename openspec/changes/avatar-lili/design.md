@@ -223,6 +223,27 @@ Fontes consultadas por busca na web. Nenhuma fonte afirma semelhança perfeita a
 - Corte no pescoço (só rosto) — rejeitado: o pedido é acima dos seios, não um close de rosto; ombros e parte do peito no quadro mantêm o retrato natural.
 - Margem menor que 1,18 — rejeitado: abaixo do piso a cabeça corta no pico da respiração do idle.
 
+**Nota:** o enquadramento desta decisão (plano de busto com os ombros cortados) foi superado pela decisão 15 — o Wesley achou o corte apertado demais (ela ficou sem ombros no print de 2026-12-10) e a distância passa a considerar também a largura dos ombros. O resto (janela peito–cabeça, mira 1,53, margem 1,25) continua valendo.
+
+### 15. Enquadramento cabeça-e-ombros + sorriso base
+
+**Decisão:** duas mudanças no avatar, pedidas por Wesley em 2026-12-10 com print: (1) **o enquadramento passa a considerar a largura dos ombros** — a distância da câmera é o máximo entre a da janela vertical (peito–cabeça) e a da largura dos ombros, com a mesma margem (1,25); (2) **um sorriso suave e constante como expressão de repouso** — o blendshape `mouthSmile` com peso 0,35, aplicado uma única vez ao carregar o modelo.
+
+**(1) Cabeça-e-ombros.** O quadro é quadrado, então a meia-largura visível é igual à meia-altura visível: para os ombros caberem na horizontal, a distância precisa cobrir a meia-largura dos ombros vezes a margem. A largura é medida na cena por `measureShoulderWidth` (distância entre as articulações `LeftShoulder`/`RightShoulder` no espaço do mundo, depois de `frameAvatar`) mais a folga do deltóide (`SHOULDER_DELTOID_SLACK = 0,04` de cada lado — a origem do osso é a articulação e o músculo se estende ~4 cm para fora dela); sem os ossos, usa a estimativa antropométrica de ~0,26×altura (0,44 no modelo padrão). NÃO se usa `box.size.x`: a caixa inclui os braços em pose T (o `Box3.setFromObject` não considera a pose dos ossos) e é larga demais para os ombros. Com a estimativa, a distância vai para ~0,88 (mira continua 1,53) e o fundo do quadro desce para ~1,25, perto da linha dos seios (1,275) — a cabeça continua inteira no quadro com folga para a respiração do idle (topo 1,73 contra o teto visível ~1,81). A posição padrão da câmera no `<Canvas>` foi atualizada para os mesmos valores (mira 1,53, distância 0,88). Container, braços baixos, lip-sync, idle, fallback, `prefers-reduced-motion`, acessibilidade e o encaixe no modo Reels 9:16 não mudam (o container não muda; só a câmera afasta).
+
+**Compromisso honesto:** ombros visíveis e corte acima dos seios não cabem juntos num quadro quadrado — a janela vertical peito–cabeça tem 0,34 de altura e a largura dos ombros pede uma janela de ~0,55, então o fundo do quadro desce do alto do peito (1,36) para perto da linha dos seios (~1,25 no modelo padrão), e o topo dos seios pode tocar a borda inferior do quadro. É o preço de mostrar os ombros inteiros sem mudar o tamanho do container — e o Wesley já sabe: o pedido dele foi "cabeça-e-ombros", não "corte acima dos seios a qualquer custo".
+
+**(2) Sorriso base.** `applyBaseSmile` escreve o peso `BASE_SMILE_WEIGHT = 0,35` no blendshape `mouthSmile` (com `mouthSmileLeft/Right` como alternativa), uma única vez ao carregar o modelo, no mesmo efeito que descobre o controle de boca; o componente registra `console.info("[LiliAvatar] sorriso base:", peso)` — 0 quando o modelo não traz o morph (degradação graciosa). No ARKit, 1,0 é um sorrisão de boca aberta; 0,35 é um sorriso gentil de boca fechada — o suficiente para tirar a expressão séria sem parecer uma risada constante. O sorriso não briga com a boca nem com o piscar: cada animação escreve só no seu índice de morph. Se ficar forte ou fraco demais no navegador real, o ajuste é só o valor da constante.
+
+**Racional:** no print de 2026-12-10, o plano de busto cortava os ombros e ela aparecia só como cabeça e pescoço sobre a blusa — estranho para um retrato — e a expressão neutra do modelo parecia triste/séria. Medir os ombros na cena (em vez de estimar pela caixa) mantém o enquadramento fiel ao modelo real, e o sorriso base resolve a expressão sem animação nova: é um peso estático, sem custo por quadro e sem conflito com o lip-sync.
+
+**Alternativas consideradas:**
+
+- Estimar a largura dos ombros por `box.size.x` — rejeitado: a caixa inclui os braços em T e é larga demais (~1,7 de envergadura), o que afastaria a câmera até o avatar ficar pequeno de novo.
+- Estreitar o container para um retrato vertical — rejeitado: mudaria o layout do console e o slot da esfera; o pedido é mostrar os ombros, não mudar o tamanho do quadro.
+- Sorriso animado por código (variando com o estado) — rejeitado: o pedido é uma expressão de repouso constante; variar o sorriso com o estado seria outra feature, sem pedido.
+- Sorriso mais forte (0,5–0,7) — rejeitado: acima de ~0,5 o sorriso ARKit começa a abrir a boca e mostrar os dentes, o que brigaria com o `jawOpen` do lip-sync; 0,35 fica na boca fechada.
+
 ## Risks / Trade-offs
 
 - **A semelhança do modelo gerado é incerta** → Mitigação: a aprovação escolhe a ferramenta (Avaturn primeiro, RPM como alternativa); a tarefa 0.1 prevê avaliar o modelo gerado antes de qualquer código e, se nenhum convencer, o plano B (opção E, foto animada) é registrado — a change não promete um rosto idêntico.

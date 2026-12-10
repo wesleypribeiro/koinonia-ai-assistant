@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import {
+  applyBaseSmile,
   applyBlink,
   applyJaw,
+  BASE_SMILE_WEIGHT,
   computeBustFraming,
   findHeadBone,
   findMouthControl,
   frameAvatar,
+  measureShoulderWidth,
   poseArmsDown,
 } from "./avatar-controls";
 
@@ -300,6 +303,10 @@ describe("computeBustFraming", () => {
   }
 
   it("mira o centro da região peito–cabeça e aproxima a câmera", () => {
+    // Sem largura medida dos ombros, usa a estimativa antropométrica
+    // (~0,26×altura = 0,442): a meia-largura com margem é 0,27625 e
+    // manda na distância (0,88), acima da distância da janela vertical
+    // (0,67) — os ombros cabem no quadro.
     const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
@@ -307,7 +314,7 @@ describe("computeBustFraming", () => {
     }
     expect(framing.position.x).toBeCloseTo(0, 10);
     expect(framing.position.y).toBeCloseTo(1.53, 10);
-    expect(framing.position.z).toBeCloseTo(0.67, 2);
+    expect(framing.position.z).toBeCloseTo(0.88, 2);
     expect(framing.target.x).toBeCloseTo(0, 10);
     expect(framing.target.y).toBeCloseTo(1.53, 10);
     expect(framing.target.z).toBeCloseTo(0, 10);
@@ -326,37 +333,40 @@ describe("computeBustFraming", () => {
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.7);
   });
 
-  it("a base da janela fica acima dos seios, mesmo no pico da respiração", () => {
+  it("o corte desce para o alto do peito quando os ombros mandam na distância", () => {
     const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
-    // A linha dos seios fica perto de 0,75×altura (1,275 no modelo
-    // padrão). A respiração do idle desloca o modelo ±0,03 na
-    // vertical: no pico, o fundo do quadro em coordenadas do modelo
-    // é o fundo visível menos 0,03 — e o corte precisa continuar
-    // acima dos seios.
+    // Com os ombros cabendo na horizontal, o fundo do quadro desce
+    // abaixo da base da janela (1,36): o corte fica no alto do peito,
+    // perto da linha dos seios (1,275) — ombros visíveis e corte acima
+    // dos seios não cabem juntos num quadro quadrado (decisão 15).
+    // O fundo não desce até a cintura: fica na faixa do alto do
+    // peito, entre 1,24 e 1,30.
     const halfHeight =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    expect(framing.target.y - halfHeight - 0.03).toBeGreaterThanOrEqual(1.275);
+    const bottom = framing.target.y - halfHeight;
+    expect(bottom).toBeLessThan(1.36);
+    expect(bottom).toBeGreaterThanOrEqual(1.24);
+    expect(bottom).toBeLessThanOrEqual(1.3);
   });
 
-  it("a janela horizontal corta os ombros e cabe a cabeça", () => {
+  it("a janela horizontal cabe os ombros e a cabeça", () => {
     const framing = computeBustFraming(standardBox(), 35);
     expect(framing).not.toBeNull();
     if (framing === null) {
       return;
     }
     // Container quadrado: meia-largura visível = meia-altura visível.
+    // Os ombros (meia-largura ~0,22, com a margem 1,25) cabem no
+    // quadro e a cabeça (~0,11 de meia-largura) cabe com folga.
     const halfWidth =
       Math.tan(THREE.MathUtils.degToRad(35) / 2) *
       (framing.position.z - framing.target.z);
-    // Num plano de busto os ombros são cortados nas laterais
-    // (meia-envergadura dos ombros ~0,22) e a cabeça (~0,11 de
-    // meia-largura) cabe com folga no quadro.
-    expect(halfWidth).toBeLessThan(0.22);
+    expect(halfWidth).toBeGreaterThanOrEqual(0.22 * 1.25);
     expect(halfWidth).toBeGreaterThan(0.11);
   });
 
@@ -375,6 +385,48 @@ describe("computeBustFraming", () => {
       (framing.position.z - framing.target.z);
     expect(framing.target.y + halfHeight).toBeGreaterThanOrEqual(1.73);
     expect(framing.target.y - halfHeight).toBeLessThanOrEqual(1.33);
+  });
+
+  it("usa a largura medida dos ombros quando ela manda na distância", () => {
+    // Articulações a 0,36: com a folga do deltóide (0,04 de cada lado)
+    // a largura externa é 0,44 — a meia-largura com margem é 0,275 e
+    // a distância é ~0,87.
+    const framing = computeBustFraming(standardBox(), 35, 0.36);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    expect(framing.position.y).toBeCloseTo(1.53, 10);
+    expect(framing.position.z).toBeCloseTo(0.87, 2);
+    const halfWidth =
+      Math.tan(THREE.MathUtils.degToRad(35) / 2) *
+      (framing.position.z - framing.target.z);
+    expect(halfWidth).toBeGreaterThanOrEqual((0.36 + 2 * 0.04) / 2);
+  });
+
+  it("a vertical manda na distância quando os ombros são estreitos", () => {
+    // Articulações a 0,2: largura externa 0,28, meia-largura com
+    // margem 0,175 — menor que a meia-altura da janela vertical
+    // (0,2125), então a distância é a da vertical (~0,67).
+    const framing = computeBustFraming(standardBox(), 35, 0.2);
+    expect(framing).not.toBeNull();
+    if (framing === null) {
+      return;
+    }
+    expect(framing.position.z).toBeCloseTo(0.67, 2);
+  });
+
+  it("ignora largura de ombros inválida e usa a estimativa", () => {
+    // Sem medida (null), zero ou NaN, a estimativa antropométrica
+    // (~0,26×altura) manda — a distância é a mesma do fallback.
+    for (const width of [null, 0, Number.NaN, -0.5]) {
+      const framing = computeBustFraming(standardBox(), 35, width);
+      expect(framing).not.toBeNull();
+      if (framing === null) {
+        return;
+      }
+      expect(framing.position.z).toBeCloseTo(0.88, 2);
+    }
   });
 
   it("acompanha o centro do modelo quando ele não está na origem", () => {
@@ -400,6 +452,135 @@ describe("computeBustFraming", () => {
     );
     expect(computeBustFraming(flat, 35)).toBeNull();
     expect(computeBustFraming(standardBox(), 0)).toBeNull();
+  });
+});
+
+describe("measureShoulderWidth", () => {
+  function shoulder(name: string, x: number): THREE.Object3D {
+    const bone = new THREE.Object3D();
+    bone.name = name;
+    bone.position.set(x, 1.45, 0);
+    return bone;
+  }
+
+  it("mede a distância entre as articulações dos ombros", () => {
+    const scene = new THREE.Group();
+    scene.add(shoulder("LeftShoulder", -0.18));
+    scene.add(shoulder("RightShoulder", 0.18));
+    expect(measureShoulderWidth(scene)).toBeCloseTo(0.36, 10);
+  });
+
+  it("mede no espaço do mundo, sob um pai rotacionado", () => {
+    // A distância entre dois pontos não muda com a rotação do pai —
+    // a medida não depende da orientação local do rig.
+    const scene = new THREE.Group();
+    const spine = new THREE.Object3D();
+    spine.name = "Spine2";
+    spine.rotation.set(0.2, 0.5, 0.1);
+    spine.add(shoulder("LeftShoulder", -0.18));
+    spine.add(shoulder("RightShoulder", 0.18));
+    scene.add(spine);
+    expect(measureShoulderWidth(scene)).toBeCloseTo(0.36, 10);
+  });
+
+  it("retorna null sem os ombros ou com só um", () => {
+    expect(measureShoulderWidth(new THREE.Group())).toBeNull();
+    const scene = new THREE.Group();
+    scene.add(shoulder("LeftShoulder", -0.18));
+    expect(measureShoulderWidth(scene)).toBeNull();
+  });
+
+  it("retorna null quando os dois ombros coincidem", () => {
+    const scene = new THREE.Group();
+    scene.add(shoulder("LeftShoulder", 0));
+    scene.add(shoulder("RightShoulder", 0));
+    expect(measureShoulderWidth(scene)).toBeNull();
+  });
+});
+
+describe("applyBaseSmile", () => {
+  it("escreve o peso no blendshape mouthSmile", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({ mouthSmile: 0, jawOpen: 1 });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(BASE_SMILE_WEIGHT);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    // A boca não é tocada pelo sorriso.
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0);
+  });
+
+  it("aceita as variações de nome do sorriso", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({ mouth_smile: 0 });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+  });
+
+  it("usa os laterais quando não há mouthSmile", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({ mouthSmileLeft: 0, mouthSmileRight: 1 });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0.35);
+  });
+
+  it("prefere o mouthSmile aos laterais", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({
+      mouthSmile: 0,
+      mouthSmileLeft: 1,
+      mouthSmileRight: 2,
+    });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0);
+    expect(mesh.morphTargetInfluences?.[2]).toBe(0);
+  });
+
+  it("não faz nada sem morphs de sorriso", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({ jawOpen: 0, eyeBlinkLeft: 1 });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(0);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0);
+  });
+
+  it("não faz nada numa cena sem morphs", () => {
+    expect(applyBaseSmile(new THREE.Group())).toBe(0);
+  });
+
+  it("não briga com a boca nem com o piscar", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({
+      jawOpen: 0,
+      eyeBlinkLeft: 1,
+      eyeBlinkRight: 2,
+      mouthSmile: 3,
+    });
+    scene.add(mesh);
+    const control = findMouthControl(scene);
+    applyBaseSmile(scene);
+    applyJaw(control, 0.7);
+    applyBlink(control, 0.5);
+    // Cada animação escreve só no seu índice: o sorriso fica em 0,35
+    // enquanto a boca abre e o piscar pesa.
+    expect(mesh.morphTargetInfluences?.[3]).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.7);
+    expect(mesh.morphTargetInfluences?.[1]).toBe(0.5);
+    expect(mesh.morphTargetInfluences?.[2]).toBe(0.5);
+  });
+
+  it("aplicar duas vezes dá o mesmo resultado", () => {
+    const scene = new THREE.Group();
+    const mesh = morphMesh({ mouthSmile: 0 });
+    scene.add(mesh);
+    expect(applyBaseSmile(scene)).toBe(0.35);
+    expect(applyBaseSmile(scene)).toBe(0.35);
+    expect(mesh.morphTargetInfluences?.[0]).toBe(0.35);
   });
 });
 
