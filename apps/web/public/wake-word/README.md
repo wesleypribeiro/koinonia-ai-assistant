@@ -176,8 +176,9 @@ treinado com ele herda essa restrição.
 python scripts/train.py
 ```
 
-Gera o `lili.onnx` (~840 KB) e imprime o recall e a taxa de falsos
-alarmes nas gravações separadas para validação. O treino é informado
+Gera o `hey_horus.onnx` (~840 KB) — é o nome padrão de saída do
+treinador, não `lili.onnx` (2026-12-11) — e imprime o recall e a
+taxa de falsos alarmes nas gravações separadas para validação. O treino é informado
 como menos de 1 h em GPU; em CPU funciona, só demora mais. A
 alternativa paga é o serviço de treino em nuvem em
 [openwakeword.com](https://openwakeword.com): treina e entrega o
@@ -206,8 +207,9 @@ Se aparecer outro erro de nome parecido depois, é a mesma causa
 
 ### Passo 5 — Instalar e testar
 
-1. Copiar o arquivo para `apps/web/public/wake-word/lili.onnx` (nome
-   exato, minúsculas).
+1. Copiar o arquivo gerado (`hey_horus.onnx`, na raiz do treinador)
+   para `apps/web/public/wake-word/lili.onnx` (nome exato,
+   minúsculas).
 2. Abrir o app, ligar a escuta e dizer "Lili, ..." — no console tem
    que aparecer `[WakeWord] "Lili" detectada`.
 3. Testar falsos positivos (TV ligada, outras pessoas falando,
