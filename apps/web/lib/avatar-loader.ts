@@ -25,9 +25,59 @@ export function getAvatarModelUrl(): string {
   return DEFAULT_AVATAR_MODEL_URL;
 }
 
-/** Carrega o `.glb` da URL dada. Rejeita quando o arquivo falta ou falha. */
+/**
+ * Verdadeiro quando o motor é WebKit — o webview do app Tauri no Fedora
+ * (WebKitGTK) ou o Safari. É o mesmo teste que o próprio three.js usa
+ * para detectar o Safari no `GLTFLoader` (Safari no UA, sem Chrome nem
+ * Android).
+ */
+export function isWebKitEngine(): boolean {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+  return /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+}
+
+/**
+ * Carrega o `.glb` da URL dada. Rejeita quando o arquivo falta ou falha.
+ *
+ * No WebKit, o `GLTFLoader` decodifica as texturas com `createImageBitmap`
+ * (`ImageBitmapLoader`), e esse caminho tem um bug histórico no WebKit:
+ * as texturas chegam em branco no WebGL — o modelo renderiza cinza, sem
+ * textura. O próprio three.js desvia desse caminho no Safari < 17, e há
+ * um bug aberto no WebKit (bugs.webkit.org, nº 309561, mar/2026) com o
+ * mesmo sintoma na pilha 2.50/Skia, que é a do WebKitGTK atual do Fedora.
+ * Por isso, no WebKit o `createImageBitmap` é escondido durante o
+ * carregamento, forçando o `GLTFLoader` a usar o `TextureLoader` comum
+ * (elemento `<img>`), e restaurado ao fim — com sucesso ou erro.
+ */
 export function loadAvatarModel(url: string): Promise<GLTF> {
   return new Promise((resolve, reject) => {
-    new GLTFLoader().load(url, resolve, undefined, (error) => reject(error));
+    let restoreImageBitmap: (() => void) | undefined;
+    if (
+      isWebKitEngine() &&
+      typeof window !== "undefined" &&
+      typeof window.createImageBitmap === "function"
+    ) {
+      const original = window.createImageBitmap;
+      (
+        window as unknown as { createImageBitmap?: unknown }
+      ).createImageBitmap = undefined;
+      restoreImageBitmap = () => {
+        window.createImageBitmap = original;
+      };
+    }
+    new GLTFLoader().load(
+      url,
+      (gltf) => {
+        restoreImageBitmap?.();
+        resolve(gltf);
+      },
+      undefined,
+      (error) => {
+        restoreImageBitmap?.();
+        reject(error);
+      },
+    );
   });
 }
