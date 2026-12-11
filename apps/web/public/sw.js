@@ -9,7 +9,7 @@
  * (ver README.md, seção "Ativação por voz").
  */
 
-const CACHE_NAME = "lili-ai-v1";
+const CACHE_NAME = "lili-ai-v2";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -58,12 +58,39 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match("/")));
     return;
   }
-  // Arquivos estáticos: cache primeiro, rede como fallback.
+  // Modelos e runtime de wake word: rede primeiro. Esses arquivos
+  // mudam (o `lili.onnx` é retreinado e copiado por cima do antigo) e
+  // podem não existir ainda na primeira visita — com cache primeiro,
+  // um 404 ou um modelo velho ficariam guardados para sempre e o
+  // navegador nunca buscaria o arquivo novo (2026-12-11).
+  if (
+    url.pathname.startsWith("/wake-word/") ||
+    url.pathname.startsWith("/ort/")
+  ) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
+    );
+    return;
+  }
+  // Arquivos estáticos: cache primeiro, rede como fallback. Só
+  // guarda a resposta quando ela é um sucesso — um 404 guardado
+  // faria o navegador devolver o erro para sempre (2026-12-11).
   event.respondWith(
     caches.match(request).then(
       (cached) =>
         cached ??
         fetch(request).then((response) => {
+          if (!response.ok) {
+            return response;
+          }
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           return response;
