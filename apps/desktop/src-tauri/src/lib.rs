@@ -43,6 +43,7 @@ use listening::{Listening, SidecarStatus, SIDECAR_STATUS_EVENT};
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(mobile::init())
+        .on_permission_request(|_webview, kind| permission_response(kind))
         .manage(Listening::new())
         .manage(SidecarStatusState(Mutex::new(None)))
         .manage(Mutex::new(DesktopConfig::default()))
@@ -198,4 +199,50 @@ fn start_sidecar(app: &tauri::App, config: &DesktopConfig) {
             );
         }
     });
+}
+
+/// Resposta às permissões pedidas pela webview.
+///
+/// A escuta por voz precisa do microfone (`getUserMedia`): sem um
+/// tratador registrado, o WebKitGTK nega o pedido por padrão
+/// (`NotAllowedError`) e a escuta fica indisponível no app — foi o
+/// que a verificação 5.1 encontrou em 2026-12-15. Só o microfone é
+/// liberado; câmera, geolocalização e o resto seguem o
+/// comportamento padrão da plataforma.
+fn permission_response(kind: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    match kind {
+        PermissionKind::Microphone => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::permission_response;
+    use tauri::webview::{PermissionKind, PermissionResponse};
+
+    #[test]
+    fn libera_o_microfone_para_a_escuta_por_voz() {
+        assert_eq!(
+            permission_response(PermissionKind::Microphone),
+            PermissionResponse::Allow
+        );
+    }
+
+    #[test]
+    fn nao_libera_as_outras_permissoes() {
+        for kind in [
+            PermissionKind::Camera,
+            PermissionKind::Geolocation,
+            PermissionKind::Notifications,
+            PermissionKind::DisplayCapture,
+        ] {
+            assert_eq!(
+                permission_response(kind),
+                PermissionResponse::Default,
+                "{kind:?} deveria seguir o padrão da plataforma"
+            );
+        }
+    }
 }
