@@ -20,7 +20,14 @@ import {
   setApiBaseUrl,
 } from "@/lib/config";
 
-export default function BackendUrlSettings() {
+type BackendUrlSettingsProps = {
+  /** Chamado após salvar/restaurar: a página reconsulta status e lista. */
+  onSaved?: () => void;
+};
+
+export default function BackendUrlSettings({
+  onSaved,
+}: BackendUrlSettingsProps) {
   const [apiUrl, setApiUrl] = useState(() => getApiBaseUrl());
   const [draft, setDraft] = useState(apiUrl);
   const [message, setMessage] = useState<string | null>(null);
@@ -36,6 +43,7 @@ export default function BackendUrlSettings() {
         `Endereço do backend restaurado para o padrão (${config.NEXT_PUBLIC_API_URL}).`,
       );
       setError(null);
+      onSaved?.();
       return;
     }
     if (setApiBaseUrl(trimmed)) {
@@ -46,6 +54,7 @@ export default function BackendUrlSettings() {
         `Endereço do backend salvo: ${saved}. As próximas chamadas usam este endereço.`,
       );
       setError(null);
+      onSaved?.();
     } else {
       setError(
         "Endereço inválido — use uma URL completa, como http://192.168.1.10:8000.",

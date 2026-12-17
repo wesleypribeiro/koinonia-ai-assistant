@@ -10,14 +10,24 @@ import { ApiError, fetchHealthStatus, type HealthStatus } from "@/lib/api";
  * Consulta o `GET /health` ao montar e exibe o provedor ativo, o
  * modelo carregado e a disponibilidade, com o motivo explícito quando
  * indisponível e o motivo do fallback quando o provedor local assumiu
- * no lugar do principal. A atualização é manual (botão "Atualizar");
- * não há polling automático, porque o estado do provedor só muda
- * quando o backend reinicia ou a configuração muda.
+ * no lugar do principal. A atualização é manual (botão "Atualizar") e
+ * também acontece quando `refreshKey` muda — a página o incrementa ao
+ * salvar um novo endereço de backend, para o erro antigo não ficar na
+ * tela (confundiu na verificação do Android em 2026-12-17). Não há
+ * polling automático, porque o estado do provedor só muda quando o
+ * backend reinicia ou a configuração muda.
  */
+
+type ProviderStatusProps = {
+  /** Muda quando o endereço do backend é salvo: reconsulta o /health. */
+  refreshKey?: number;
+};
 
 type LoadState = "loading" | "ready" | "error";
 
-export default function ProviderStatus() {
+export default function ProviderStatus({
+  refreshKey = 0,
+}: ProviderStatusProps) {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -41,9 +51,9 @@ export default function ProviderStatus() {
   // /health ao carregar (spec). A atualização de estado acontece só
   // na continuação assíncrona da busca, nunca de forma síncrona.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca de dados ao montar; o estado só muda após a resposta
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca de dados ao montar e ao trocar o endereço; o estado só muda após a resposta
     void loadStatus();
-  }, [loadStatus]);
+  }, [loadStatus, refreshKey]);
 
   async function handleRefresh(): Promise<void> {
     setError(null);

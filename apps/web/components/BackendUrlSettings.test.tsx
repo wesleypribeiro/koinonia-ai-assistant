@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import BackendUrlSettings from "./BackendUrlSettings";
 import { API_URL_STORAGE_KEY } from "@/lib/config";
 
@@ -74,5 +74,16 @@ describe("BackendUrlSettings", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "restaurado para o padrão",
     );
+  });
+
+  it("avisa a página ao salvar, para reconsultar status e lista", () => {
+    const onSaved = vi.fn();
+    render(<BackendUrlSettings onSaved={onSaved} />);
+    fireEvent.click(screen.getByText("Configurar endereço do backend"));
+    fireEvent.change(screen.getByLabelText("Endereço do backend"), {
+      target: { value: "http://192.168.1.15:8000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 });

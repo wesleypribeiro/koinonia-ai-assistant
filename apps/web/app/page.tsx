@@ -33,6 +33,7 @@ import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
 export default function Home() {
   const [recording, setRecording] = useState(false);
   const [tasksRefreshKey, setTasksRefreshKey] = useState(0);
+  const [statusRefreshKey, setStatusRefreshKey] = useState(0);
 
   const toggleRecording = useCallback(() => {
     if (recording) {
@@ -78,12 +79,19 @@ export default function Home() {
           <RecordingToggle recording={recording} onToggle={toggleRecording} />
         </div>
       </header>
-      {!recording && <ProviderStatus />}
+      {!recording && <ProviderStatus refreshKey={statusRefreshKey} />}
       <ChatConversation
         recording={recording}
         onActionsExecuted={() => setTasksRefreshKey((value) => value + 1)}
       />
-      {!recording && <BackendUrlSettings />}
+      {!recording && (
+        <BackendUrlSettings
+          onSaved={() => {
+            setStatusRefreshKey((value) => value + 1);
+            setTasksRefreshKey((value) => value + 1);
+          }}
+        />
+      )}
     </main>
   );
 }

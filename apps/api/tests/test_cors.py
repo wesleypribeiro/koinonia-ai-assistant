@@ -57,9 +57,14 @@ def test_origem_nao_listada_nao_recebe_allow_origin() -> None:
 
 # Origens do aplicativo Tauri (change versoes-fedora-android): o app
 # web dentro do shell busca a partir de `tauri://localhost` no desktop
-# e de `https://tauri.localhost` na webview do Android. Sem as duas na
+# Linux/macOS e de `http://tauri.localhost` na webview do Android
+# (padrão do Tauri 2; `https://` só com `useHttpsScheme`). Sem elas na
 # lista, o navegador bloquearia as respostas mesmo com HTTP 200.
-TAURI_ORIGINS = ("tauri://localhost", "https://tauri.localhost")
+TAURI_ORIGINS = (
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+)
 
 
 def test_preflight_responde_com_allow_origin_do_tauri() -> None:

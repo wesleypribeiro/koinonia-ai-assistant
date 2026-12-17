@@ -59,10 +59,12 @@ app = FastAPI(
 # backend mesmo com HTTP 200 — foi o que aconteceu na verificação da
 # `jarvis-interface`: o uvicorn registrava `GET /health 200 OK`, mas
 # a interface mostrava "Backend indisponível". O app web dentro do
-# shell Tauri busca a partir da origem `tauri://localhost` (desktop)
-# e `https://tauri.localhost` (webview do Android) — sem as duas na
-# lista, a 5.3 falharia mesmo com o APK instalado (change
-# versoes-fedora-android, 3.1/4.1). Os cabeçalhos `X-Koinonia-RVC-*`
+# shell Tauri busca a partir da origem `tauri://localhost` (desktop
+# Linux/macOS) e `http://tauri.localhost` (webview do Android/Windows,
+# padrão do Tauri 2; `https://` só com `useHttpsScheme`) — sem elas na
+# lista, a 5.3 falha mesmo com o APK instalado e a rede alcançando o
+# backend (change versoes-fedora-android, 3.1/4.1; origem http
+# confirmada no aparelho em 2026-12-17). Os cabeçalhos `X-Koinonia-RVC-*`
 # precisam estar em `expose_headers` para o navegador poder lê-los.
 app.add_middleware(
     CORSMiddleware,
@@ -70,6 +72,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "tauri://localhost",
+        "http://tauri.localhost",
         "https://tauri.localhost",
     ],
     allow_methods=["GET", "POST", "OPTIONS"],

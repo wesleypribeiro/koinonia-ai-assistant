@@ -113,4 +113,14 @@ describe("ProviderStatus", () => {
     await screen.findByText("rvc-local");
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
   });
+
+  it("reconsulta o /health quando refreshKey muda (endereço salvo)", async () => {
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new Error("rede"))
+      .mockResolvedValue(jsonResponse(HEALTH_AVAILABLE));
+    const { rerender } = render(<ProviderStatus refreshKey={0} />);
+    expect(await screen.findByText(/Backend indisponível/)).toBeInTheDocument();
+    rerender(<ProviderStatus refreshKey={1} />);
+    expect(await screen.findByText("rvc-local")).toBeInTheDocument();
+  });
 });
