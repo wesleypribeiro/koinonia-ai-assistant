@@ -75,8 +75,13 @@ describe("TaskListPanel", () => {
   it("carrega e mostra pendentes e concluídas de hoje", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
-    // Fechado por padrão: só a barra com a contagem; a lista abre no toque.
-    expect(await screen.findByText("2 pendentes")).toBeInTheDocument();
+    // Escondido no botão do cabeçalho: só ele aparece, com a contagem
+    // no nome acessível; a lista abre no toque.
+    expect(
+      await screen.findByRole("button", {
+        name: "Lista de tarefas, 2 pendentes",
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
     abrirPainel();
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
@@ -94,7 +99,11 @@ describe("TaskListPanel", () => {
   it("mostra o estado vazio com o exemplo de comando", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
-    expect(await screen.findByText("nenhuma pendente")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: "Lista de tarefas, nenhuma pendente",
+      }),
+    ).toBeInTheDocument();
     abrirPainel();
     expect(
       await screen.findByText(/Nenhuma tarefa pendente/),
@@ -106,24 +115,43 @@ describe("TaskListPanel", () => {
       .mockResolvedValueOnce(jsonResponse({ tarefas: [] }))
       .mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     const { rerender } = render(<TaskListPanel refreshKey={0} />);
-    await screen.findByText("nenhuma pendente");
+    await screen.findByRole("button", {
+      name: "Lista de tarefas, nenhuma pendente",
+    });
     rerender(<TaskListPanel refreshKey={1} />);
-    // A contagem na barra fechada acompanha a ação executada no chat.
-    expect(await screen.findByText("2 pendentes")).toBeInTheDocument();
+    // A contagem no botão acompanha a ação executada no chat, mesmo
+    // com o painel fechado.
+    expect(
+      await screen.findByRole("button", {
+        name: "Lista de tarefas, 2 pendentes",
+      }),
+    ).toBeInTheDocument();
     abrirPainel();
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
   });
 
-  it("começa fechado como menu e abre/fecha com aria-expanded", async () => {
+  it("começa escondido no botão e abre/fecha como menu", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
-    await screen.findByText("2 pendentes");
-    const toggle = screen.getByRole("button", { name: /Lista de tarefas/ });
+    const toggle = await screen.findByRole("button", {
+      name: "Lista de tarefas, 2 pendentes",
+    });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("comprar leite")).toBeInTheDocument();
+    // Fecha pelo botão Fechar, pelo Esc e pelo próprio botão.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fechar lista de tarefas" }),
+    );
+    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(await screen.findByText("comprar leite")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -135,8 +163,6 @@ describe("TaskListPanel", () => {
       jsonResponse({ detail: "backend fora do ar" }, 503),
     );
     render(<TaskListPanel />);
-    // Fechado, a barra avisa; aberto, o erro aparece por extenso.
-    expect(await screen.findByText("indisponível")).toBeInTheDocument();
     abrirPainel();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar a lista: backend fora do ar",
@@ -146,8 +172,9 @@ describe("TaskListPanel", () => {
   it("botões têm alvo de toque de 44px", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
-    await screen.findByText("nenhuma pendente");
-    const toggle = screen.getByRole("button", { name: /Lista de tarefas/ });
+    const toggle = await screen.findByRole("button", {
+      name: "Lista de tarefas, nenhuma pendente",
+    });
     expect(toggle).toHaveClass("min-h-11");
     abrirPainel();
     const atualizar = screen.getByRole("button", { name: "Atualizar" });

@@ -26,9 +26,9 @@ import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
  * cheia pelo Esc NÃO desativa o modo de gravação — só o botão
  * "Parar gravação" desativa.
  *
- * Painel da lista (change lista-local-tarefas): somente leitura,
- * abaixo da faixa de status; recarrega quando uma resposta executa
- * ação na lista.
+ * Lista de tarefas (change lista-local-tarefas): escondida num botão
+ * "Tarefas" no cabeçalho, somente leitura, para o avatar ficar em
+ * destaque; recarrega quando uma resposta executa ação na lista.
  */
 export default function Home() {
   const [recording, setRecording] = useState(false);
@@ -73,12 +73,12 @@ export default function Home() {
               Gravando
             </p>
           )}
+          {!recording && <TaskListPanel refreshKey={tasksRefreshKey} />}
           {!recording && <FullscreenToggle />}
           <RecordingToggle recording={recording} onToggle={toggleRecording} />
         </div>
       </header>
       {!recording && <ProviderStatus />}
-      {!recording && <TaskListPanel refreshKey={tasksRefreshKey} />}
       <ChatConversation
         recording={recording}
         onActionsExecuted={() => setTasksRefreshKey((value) => value + 1)}
