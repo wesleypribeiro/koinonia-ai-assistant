@@ -1,10 +1,10 @@
 # Tasks — lista-local-tarefas
 
-> **Proposta aguardando a aprovação de Wesley (2026-12-17).** Escopo decidido por ele: só uma lista local simples dentro do projeto; calendário externo e automação residencial fora. Quatro decisões em aberto na proposta, com recomendação: (1) disparo falado do lembrete fora da v1; (2) armazenamento em JSON local; (3) painel visual somente leitura no console; (4) vencimento opcional nas tarefas. Nenhum código de implementação antes da aprovação, como exige o SDD — proposta, design e specs foram escritos primeiro.
+> **Aprovada por Wesley em 2026-12-17, com as quatro recomendações da proposta:** (1) sem disparo falado do lembrete na v1; (2) armazenamento em JSON local; (3) painel visual somente leitura no console; (4) vencimento opcional nas tarefas. Escopo decidido por ele: só uma lista local simples dentro do projeto; calendário externo e automação residencial fora. Proposta, design e specs foram escritos antes de qualquer código, como exige o SDD.
 
 ## 0. Aprovação (Wesley)
 
-- [ ] 0.1 **Proposta aprovada**, com as quatro decisões registradas (disparo do lembrete, JSON vs SQLite, painel visual, vencimento opcional). Se o disparo entrar na v1, a tarefa 3.3 deixa de ser opcional e o desenho dela está no `design.md` (seção 7).
+- [x] 0.1 **Proposta aprovada por Wesley em 2026-12-17, com as quatro recomendações** (sem disparo na v1, JSON local, painel somente leitura, vencimento opcional). A tarefa 3.3 (disparo) fica fora desta change.
 
 ## 1. Backend — armazenamento da lista
 
@@ -18,14 +18,14 @@
 - [ ] 2.3 `POST /chat` devolve também `actions` (ferramenta + resumo de cada ação executada), compatível com o frontend atual; `GET /tasks` somente leitura, nas origens CORS já liberadas; testes dos dois contratos.
 - [ ] 2.4 System prompt atualizado: a assistente sabe que tem a lista, confirma falando o que fez e pede confirmação antes de apagar; exemplo no `.env.example` acompanhando.
 
-## 3. Frontend — painel da lista (se aprovado na decisão 3)
+## 3. Frontend — painel da lista (aprovado — decisão 3)
 
 - [ ] 3.1 Painel somente leitura no console: pendentes com vencimento, concluídas de hoje riscadas, recolhível, sem quebrar o modo Reels 9:16; recarrega ao abrir e quando uma resposta do `/chat` traz `actions`; testes de render e de recarga.
 - [ ] 3.2 Auditoria de acessibilidade e responsividade com as skills de design (como nas changes de interface anteriores): rótulos, contraste, alvos de toque, `prefers-reduced-motion`, celular vertical sem rolagem horizontal.
-- [ ] 3.3 **OPCIONAL — só se o disparo entrar na v1 (decisão 1):** com o app aberto, consulta periódica da lista e fala do lembrete ao vencer, com marca de já avisado no arquivo; testes com relógio falso e síntese falsa.
+- [ ] 3.3 **FORA DESTA CHANGE — disparo do lembrete (decisão 1, fase seguinte se Wesley quiser):** com o app aberto, consulta periódica da lista e fala do lembrete ao vencer, com marca de já avisado no arquivo; testes com relógio falso e síntese falsa.
 
 ## 4. Documentação e verificação
 
 - [ ] 4.1 `README.md` (comandos da lista, onde o arquivo fica, variáveis novas), `ARCHITECTURE.md` (módulos de tarefas e ferramentas, laço de tool calling) e `openspec/project.md` atualizados; ROADMAP com o item da change e a nota de que automação residencial e calendário externo continuam fora.
-- [ ] 4.2 **Verificação no Fedora (Wesley):** por voz e por texto — criar sem vencimento, criar com "amanhã às 14h", ler as tarefas do dia, concluir por título, apagar com confirmação, título ambíguo; reiniciar o backend e conferir que a lista continua; painel atualizando após cada comando (se aprovado). Registrar o que foi visto, sem inventar valores.
+- [ ] 4.2 **Verificação no Fedora (Wesley):** por voz e por texto — criar sem vencimento, criar com "amanhã às 14h", ler as tarefas do dia, concluir por título, apagar com confirmação, título ambíguo; reiniciar o backend e conferir que a lista continua; painel atualizando após cada comando. Registrar o que foi visto, sem inventar valores.
 - [ ] 4.3 Só depois da verificação: arquivar a change e promover as specs (`lista-tarefas` nova; delta em `conversacao`).

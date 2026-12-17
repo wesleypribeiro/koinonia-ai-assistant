@@ -54,22 +54,20 @@ SQLite foi descartado na proposta (decisão 2): a lista é pequena, as consultas
 - `GET /tasks`: devolve a lista atual completa (mesmo formato do arquivo, sem campos internos). Somente leitura na v1 — escrita só pelas ferramentas, para o comando por voz ser o único caminho e o comportamento ser um só.
 - CORS: o `GET /tasks` segue as mesmas origens já liberadas (web local e origens Tauri).
 
-### 6. Painel da lista no console (decisão 3 da proposta)
+### 6. Painel da lista no console (aprovado — decisão 3)
 
-Se aprovado: um painel simples, somente leitura, no console — título, vencimento e estado de cada tarefa pendente (e as concluídas de hoje, riscadas), recolhível, sem quebrar o modo Reels 9:16 (some junto com a faixa de status no modo de gravação, ou fica fora do enquadramento — detalhe a fechar na implementação com a auditoria de acessibilidade). Recarrega ao abrir e quando uma resposta do `/chat` traz `actions`. Sem botões de ação na v1: concluir/apagar continua por voz/texto.
+Um painel simples, somente leitura, no console — título, vencimento e estado de cada tarefa pendente (e as concluídas de hoje, riscadas), recolhível, sem quebrar o modo Reels 9:16 (some junto com a faixa de status no modo de gravação, ou fica fora do enquadramento — detalhe a fechar na implementação com a auditoria de acessibilidade). Recarrega ao abrir e quando uma resposta do `/chat` traz `actions`. Sem botões de ação na v1: concluir/apagar continua por voz/texto.
 
-Se não aprovado, o frontend não muda nada nesta change — o campo `actions` é ignorado e o `GET /tasks` fica só para conferência manual.
+### 7. Disparo do lembrete (fora da v1 — decisão 1)
 
-### 7. Disparo do lembrete (decisão 1 da proposta)
-
-Fora da v1 pela recomendação: nada de agendador, polling ou fala sem pedido. A tarefa com vencimento é lida quando o Wesley pergunta. Se ele aprovar o disparo já nesta change, o desenho é: o frontend consulta `GET /tasks` periodicamente com o app aberto, e ao vencer uma tarefa não avisada, sintetiza "Lembrete: ..." pelo fluxo atual e marca como avisada (campo novo no arquivo). Registrado aqui para a decisão ser informada; não implementar sem o aval.
+Fora da v1 por decisão de Wesley em 2026-12-17: nada de agendador, polling ou fala sem pedido. A tarefa com vencimento é lida quando o Wesley pergunta. Se ele quiser o disparo numa fase seguinte, o desenho é: o frontend consulta `GET /tasks` periodicamente com o app aberto, e ao vencer uma tarefa não avisada, sintetiza "Lembrete: ..." pelo fluxo atual e marca como avisada (campo novo no arquivo). Registrado aqui como desenho da fase seguinte; não implementar nesta change.
 
 ## Testes
 
 - **Armazenamento** (pytest, arquivo temporário): criar/listar/concluir/apagar, persistência entre instâncias, arquivo ausente, arquivo corrompido (não apaga), escrita atômica.
 - **Ferramentas** (pytest): validação de argumentos, vencimento inválido, concluir/apagar por id, por título único, ambíguo e inexistente; filtro `hoje`/`pendentes`/`todas` com relógio falso.
 - **Laço de tool calling** (pytest, cliente OpenAI falso): resposta direta sem ferramenta; uma rodada de ferramenta e resposta; várias ferramentas numa resposta; erro de ferramenta explicado sem HTTP 500; limite de rodadas respeitado; `actions` na resposta do `/chat`.
-- **Frontend** (se o painel entrar): render da lista, recarga após `actions`, acessibilidade (rótulos, contraste, `prefers-reduced-motion`, celular vertical sem rolagem horizontal).
+- **Frontend** (painel): render da lista, recarga após `actions`, acessibilidade (rótulos, contraste, `prefers-reduced-motion`, celular vertical sem rolagem horizontal).
 - Nenhum teste chama a OpenAI, o Edge TTS ou o RVC de verdade.
 
 ## Riscos e limites honestos
