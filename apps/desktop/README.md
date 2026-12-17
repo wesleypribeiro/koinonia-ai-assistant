@@ -51,7 +51,7 @@ cargo tauri dev        # sobe o Next em localhost:3000 e o shell
 cargo test             # testes Rust (sem microfone, sem aparelho)
 cargo tauri build      # .rpm e .AppImage (exige apps/web/out — ver abaixo)
 cargo tauri android init   # scaffold Android (exige JDK 17 + SDK)
-cargo tauri android build -- --debug --target aarch64 --apk
+cargo tauri android build --target aarch64 --apk --debug
 ```
 
 ## Pendência conhecida (não inventada)
