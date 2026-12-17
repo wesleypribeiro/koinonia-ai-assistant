@@ -26,8 +26,8 @@ import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
  * cheia pelo Esc NÃO desativa o modo de gravação — só o botão
  * "Parar gravação" desativa.
  *
- * Lista de tarefas (change lista-local-tarefas): escondida num botão
- * "Tarefas" no cabeçalho, somente leitura, para o avatar ficar em
+ * Lista de tarefas (change lista-local-tarefas): escondida no menu
+ * hambúrguer do cabeçalho, somente leitura, para o avatar ficar em
  * destaque; recarrega quando uma resposta executa ação na lista.
  */
 export default function Home() {

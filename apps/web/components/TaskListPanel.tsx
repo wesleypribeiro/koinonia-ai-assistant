@@ -7,11 +7,11 @@ import { ApiError, fetchTasks, type TaskItem } from "@/lib/api";
  * Painel somente leitura da lista local de tarefas (change
  * lista-local-tarefas, decisão 3).
  *
- * Escondido num botão "Tarefas" no cabeçalho, com a contagem de
- * pendentes — a lista só aparece ao tocar, num painel sobreposto,
- * para o avatar ficar em destaque no console (feedback de Wesley em
- * 2026-12-17, no celular: a barra acima do avatar ainda roubava a
- * cena). Aberto, mostra as pendentes (com vencimento primeiro, sem
+ * Escondido num menu hambúrguer no cabeçalho: o botão ☰ abre o menu,
+ * o item "Lista de tarefas" (com a contagem de pendentes) expande a
+ * lista dentro do próprio menu — nada da lista aparece no console,
+ * para o avatar ficar em destaque (feedback de Wesley em 2026-12-17,
+ * no celular). Aberta, mostra as pendentes (com vencimento primeiro, sem
  * vencimento por último) e as concluídas de hoje, riscadas.
  * Recarrega ao montar,
  * quando `refreshKey` muda (uma resposta do chat executou ação na
@@ -83,7 +83,8 @@ export default function TaskListPanel({ refreshKey = 0 }: TaskListPanelProps) {
   // o render quebra o prerender do Next 16.
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const listId = useId();
 
   const loadTasks = useCallback(async () => {
@@ -121,165 +122,191 @@ export default function TaskListPanel({ refreshKey = 0 }: TaskListPanelProps) {
         ? "1 pendente"
         : `${pendingCount} pendentes`;
 
-  // Fecha com Esc enquanto o painel está aberto.
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    setListOpen(false);
+  }, []);
+
+  // Fecha o menu com Esc enquanto ele está aberto.
   useEffect(() => {
-    if (!expanded) {
+    if (!menuOpen) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setExpanded(false);
+        closeMenu();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [expanded]);
+  }, [menuOpen, closeMenu]);
 
   return (
     <div className="relative">
       <button
         type="button"
-        aria-expanded={expanded}
+        aria-label="Menu"
+        aria-haspopup="true"
+        aria-expanded={menuOpen}
         aria-controls={listId}
-        aria-label={
-          tasks === null ? "Lista de tarefas" : `Lista de tarefas, ${countText}`
-        }
-        onClick={() => setExpanded((value) => !value)}
-        className="flex min-h-11 min-w-11 cursor-pointer touch-manipulation items-center gap-2 rounded-lg border border-cyan-400/30 px-3 py-2 text-sm text-cyan-100 transition-colors hover:border-cyan-400/60 hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
+        onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
+        className="flex min-h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-cyan-400/30 px-2 py-2 text-cyan-100 transition-colors hover:border-cyan-400/60 hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
       >
         <svg
           aria-hidden="true"
-          className="h-5 w-5"
+          className="h-6 w-6"
           viewBox="0 0 20 20"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="2"
         >
-          <path d="M7 5h10M7 10h10M7 15h10" strokeLinecap="round" />
-          <path
-            d="m2.5 5 1 1 2-2M2.5 10l1 1 2-2M2.5 15l1 1 2-2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="M3 5h14M3 10h14M3 15h14" strokeLinecap="round" />
         </svg>
-        Tarefas
-        {tasks !== null && pendingCount > 0 && (
-          <span
-            aria-hidden="true"
-            className="rounded-full bg-cyan-400/20 px-1.5 text-xs font-semibold text-cyan-50 tabular-nums"
-          >
-            {pendingCount}
-          </span>
-        )}
       </button>
 
-      {expanded && (
+      {menuOpen && (
         <>
           <div
             aria-hidden="true"
             className="fixed inset-0 z-10"
-            onClick={() => setExpanded(false)}
+            onClick={closeMenu}
           />
-          <section
+          <div
             id={listId}
-            aria-label="Lista de tarefas"
-            className="absolute right-0 top-[calc(100%+0.5rem)] z-20 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-cyan-400/25 bg-[#0a1220] p-3 shadow-lg shadow-black/50"
+            className="absolute right-0 top-[calc(100%+0.5rem)] z-20 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-cyan-400/25 bg-[#0a1220] p-1 shadow-lg shadow-black/50"
           >
-            <div className="flex items-center gap-x-3">
-              <h2 className="font-semibold text-slate-100">Lista de tarefas</h2>
-              {tasks !== null && (
-                <span className="text-sm text-slate-300">{countText}</span>
-              )}
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void loadTasks()}
-                  className="min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-3 py-1 text-sm text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
-                >
-                  Atualizar
-                </button>
-                <button
-                  type="button"
-                  aria-label="Fechar lista de tarefas"
-                  onClick={() => setExpanded(false)}
-                  className="flex min-h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-cyan-400/30 px-2 py-1 text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
-                >
-                  <svg
-                    aria-hidden="true"
-                    className="h-5 w-5"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <path d="m5 5 10 10M15 5L5 15" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            {tasks === null && error === null && (
-              <p role="status" className="py-1 text-sm text-slate-300">
-                Carregando a lista…
-              </p>
-            )}
-            {error !== null && (
-              <p role="alert" className="py-1 text-sm text-red-300">
-                Não foi possível carregar a lista: {error}
-              </p>
-            )}
-            {tasks !== null && visible.length === 0 && (
-              <p className="py-1 text-sm text-slate-300">
-                Nenhuma tarefa pendente. Peça por voz ou texto: “Lili, adiciona
-                comprar leite”.
-              </p>
-            )}
-            {visible.length > 0 && (
-              <ul
-                aria-label="Tarefas pendentes e concluídas de hoje"
-                className="max-h-64 overflow-y-auto pr-1"
+            <button
+              type="button"
+              aria-expanded={listOpen}
+              aria-label={
+                tasks === null
+                  ? "Lista de tarefas"
+                  : `Lista de tarefas, ${countText}`
+              }
+              onClick={() => setListOpen((value) => !value)}
+              className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center gap-x-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5 shrink-0 text-cyan-100"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
               >
-                {visible.map((task) => {
-                  const due =
-                    task.vencimento === null ? null : new Date(task.vencimento);
-                  const overdue =
-                    !task.concluida &&
-                    due !== null &&
-                    !Number.isNaN(due.getTime()) &&
-                    due.getTime() < now.getTime();
-                  return (
-                    <li
-                      key={task.id}
-                      className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-slate-800 py-1.5 text-sm last:border-b-0"
-                    >
-                      <span
-                        className={
-                          task.concluida
-                            ? "min-w-0 break-words text-slate-400 line-through"
-                            : "min-w-0 break-words text-slate-100"
-                        }
-                      >
-                        {task.titulo}
-                      </span>
-                      {due !== null && !Number.isNaN(due.getTime()) && (
-                        <span className="text-slate-300 tabular-nums">
-                          {dueFormatter.format(due)}
-                        </span>
-                      )}
-                      {overdue && (
-                        <span className="font-medium text-amber-300">
-                          vencida
-                        </span>
-                      )}
-                      {task.concluida && (
-                        <span className="text-slate-300">concluída hoje</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                <path d="M7 5h10M7 10h10M7 15h10" strokeLinecap="round" />
+                <path
+                  d="m2.5 5 1 1 2-2M2.5 10l1 1 2-2M2.5 15l1 1 2-2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="font-medium text-slate-100">
+                Lista de tarefas
+              </span>
+              {tasks !== null && pendingCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-cyan-400/20 px-1.5 text-xs font-semibold text-cyan-50 tabular-nums"
+                >
+                  {pendingCount}
+                </span>
+              )}
+              <svg
+                aria-hidden="true"
+                className="ml-auto h-5 w-5 shrink-0 text-cyan-100"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  d={listOpen ? "M5 12l5-5 5 5" : "M5 8l5 5 5-5"}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+
+            {listOpen && (
+              <section aria-label="Lista de tarefas" className="px-3 pb-2">
+                {tasks === null && error === null && (
+                  <p role="status" className="py-1 text-sm text-slate-300">
+                    Carregando a lista…
+                  </p>
+                )}
+                {error !== null && (
+                  <p role="alert" className="py-1 text-sm text-red-300">
+                    Não foi possível carregar a lista: {error}
+                  </p>
+                )}
+                {tasks !== null && visible.length === 0 && (
+                  <p className="py-1 text-sm text-slate-300">
+                    Nenhuma tarefa pendente. Peça por voz ou texto: “Lili,
+                    adiciona comprar leite”.
+                  </p>
+                )}
+                {visible.length > 0 && (
+                  <ul
+                    aria-label="Tarefas pendentes e concluídas de hoje"
+                    className="max-h-64 overflow-y-auto pr-1"
+                  >
+                    {visible.map((task) => {
+                      const due =
+                        task.vencimento === null
+                          ? null
+                          : new Date(task.vencimento);
+                      const overdue =
+                        !task.concluida &&
+                        due !== null &&
+                        !Number.isNaN(due.getTime()) &&
+                        due.getTime() < now.getTime();
+                      return (
+                        <li
+                          key={task.id}
+                          className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-slate-800 py-1.5 text-sm last:border-b-0"
+                        >
+                          <span
+                            className={
+                              task.concluida
+                                ? "min-w-0 break-words text-slate-400 line-through"
+                                : "min-w-0 break-words text-slate-100"
+                            }
+                          >
+                            {task.titulo}
+                          </span>
+                          {due !== null && !Number.isNaN(due.getTime()) && (
+                            <span className="text-slate-300 tabular-nums">
+                              {dueFormatter.format(due)}
+                            </span>
+                          )}
+                          {overdue && (
+                            <span className="font-medium text-amber-300">
+                              vencida
+                            </span>
+                          )}
+                          {task.concluida && (
+                            <span className="text-slate-300">
+                              concluída hoje
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void loadTasks()}
+                    className="min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-3 py-1 text-sm text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
+                  >
+                    Atualizar
+                  </button>
+                </div>
+              </section>
             )}
-          </section>
+          </div>
         </>
       )}
     </div>

@@ -63,7 +63,12 @@ const TAREFAS = [
   },
 ];
 
+function abrirMenu() {
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+}
+
 function abrirPainel() {
+  abrirMenu();
   fireEvent.click(screen.getByRole("button", { name: /Lista de tarefas/ }));
 }
 
@@ -75,15 +80,20 @@ describe("TaskListPanel", () => {
   it("carrega e mostra pendentes e concluídas de hoje", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
-    // Escondido no botão do cabeçalho: só ele aparece, com a contagem
-    // no nome acessível; a lista abre no toque.
+    // Escondido no menu hambúrguer: nada da lista aparece no console;
+    // a contagem vai no item do menu.
+    expect(
+      await screen.findByRole("button", { name: "Menu" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
+    abrirMenu();
     expect(
       await screen.findByRole("button", {
         name: "Lista de tarefas, 2 pendentes",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
-    abrirPainel();
+    fireEvent.click(screen.getByRole("button", { name: /Lista de tarefas/ }));
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     expect(screen.getByText("dentista")).toBeInTheDocument();
     expect(screen.getByText("18/12, 14:00")).toBeInTheDocument();
@@ -99,12 +109,13 @@ describe("TaskListPanel", () => {
   it("mostra o estado vazio com o exemplo de comando", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
+    abrirMenu();
     expect(
       await screen.findByRole("button", {
         name: "Lista de tarefas, nenhuma pendente",
       }),
     ).toBeInTheDocument();
-    abrirPainel();
+    fireEvent.click(screen.getByRole("button", { name: /Lista de tarefas/ }));
     expect(
       await screen.findByText(/Nenhuma tarefa pendente/),
     ).toBeInTheDocument();
@@ -115,47 +126,54 @@ describe("TaskListPanel", () => {
       .mockResolvedValueOnce(jsonResponse({ tarefas: [] }))
       .mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     const { rerender } = render(<TaskListPanel refreshKey={0} />);
-    await screen.findByRole("button", {
-      name: "Lista de tarefas, nenhuma pendente",
-    });
+    abrirMenu();
+    expect(
+      await screen.findByRole("button", {
+        name: "Lista de tarefas, nenhuma pendente",
+      }),
+    ).toBeInTheDocument();
     rerender(<TaskListPanel refreshKey={1} />);
-    // A contagem no botão acompanha a ação executada no chat, mesmo
-    // com o painel fechado.
+    // A contagem no item do menu acompanha a ação executada no chat.
     expect(
       await screen.findByRole("button", {
         name: "Lista de tarefas, 2 pendentes",
       }),
     ).toBeInTheDocument();
-    abrirPainel();
+    fireEvent.click(screen.getByRole("button", { name: /Lista de tarefas/ }));
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
   });
 
-  it("começa escondido no botão e abre/fecha como menu", async () => {
+  it("começa escondido no hambúrguer e abre/fecha pelo menu", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
-    const toggle = await screen.findByRole("button", {
+    const hamburger = await screen.findByRole("button", { name: "Menu" });
+    expect(hamburger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("button", { name: /Lista de tarefas/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(hamburger);
+    expect(hamburger).toHaveAttribute("aria-expanded", "true");
+    const item = screen.getByRole("button", {
       name: "Lista de tarefas, 2 pendentes",
     });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(item).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(item);
+    expect(item).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
-    // Fecha pelo botão Fechar, pelo Esc e pelo próprio botão.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Fechar lista de tarefas" }),
-    );
-    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(await screen.findByText("comprar leite")).toBeInTheDocument();
+    // Esc fecha o menu inteiro; o hambúrguer também.
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(await screen.findByText("comprar leite")).toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Lista de tarefas/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(hamburger);
+    fireEvent.click(hamburger);
+    expect(hamburger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("button", { name: /Lista de tarefas/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("mostra erro explícito quando o backend falha", async () => {
@@ -172,10 +190,9 @@ describe("TaskListPanel", () => {
   it("botões têm alvo de toque de 44px", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
-    const toggle = await screen.findByRole("button", {
-      name: "Lista de tarefas, nenhuma pendente",
-    });
+    const toggle = await screen.findByRole("button", { name: "Menu" });
     expect(toggle).toHaveClass("min-h-11");
+    expect(toggle).toHaveClass("min-w-11");
     abrirPainel();
     const atualizar = screen.getByRole("button", { name: "Atualizar" });
     expect(atualizar).toHaveClass("min-h-11");

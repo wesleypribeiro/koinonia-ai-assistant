@@ -104,11 +104,11 @@ describe("Home", () => {
       screen.getByRole("button", { name: "Parar gravação" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Gravando")).toBeInTheDocument();
-    // Faixa de status, botão da lista, rodapé e botão de tela
+    // Faixa de status, menu hambúrguer, rodapé e botão de tela
     // cheia somem da tela.
     expect(screen.queryByText("rvc-local")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Lista de tarefas/ }),
+      screen.queryByRole("button", { name: "Menu" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText("http://localhost:8000", { selector: "code" }),
@@ -131,11 +131,11 @@ describe("Home", () => {
     ).toBeInTheDocument();
   });
 
-  it("lista de tarefas escondida no botão do cabeçalho fora da gravação", async () => {
+  it("lista de tarefas escondida no menu hambúrguer fora da gravação", async () => {
     render(<Home />);
-    // Só o botão aparece; o painel abre ao tocar.
+    // Só o hambúrguer aparece; a lista abre pelo menu.
     expect(
-      await screen.findByRole("button", { name: /Lista de tarefas/ }),
+      await screen.findByRole("button", { name: "Menu" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Lista de tarefas" }),
