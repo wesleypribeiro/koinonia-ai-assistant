@@ -39,6 +39,22 @@ export function isWebKitEngine(): boolean {
 }
 
 /**
+ * Verdadeiro quando o `createImageBitmap` deve ser escondido durante o
+ * carregamento do modelo (ver `loadAvatarModel`): no WebKit e no Android.
+ * No webview do app Tauri no Android o UA traz Chrome e Android, então o
+ * teste do WebKit não pega — e o sintoma é o mesmo: avatar cinza, sem
+ * textura (verificado no Galaxy S24 em 2026-12-17). Esconder também no
+ * Android inteiro (não só no webview) custa só a decodificação via `<img>`
+ * uma vez por sessão, e o caminho comum funciona em todo lugar.
+ */
+export function shouldHideImageBitmap(): boolean {
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+  return isWebKitEngine() || /android/i.test(navigator.userAgent);
+}
+
+/**
  * Carrega o `.glb` da URL dada. Rejeita quando o arquivo falta ou falha.
  *
  * No WebKit, o `GLTFLoader` decodifica as texturas com `createImageBitmap`
@@ -47,15 +63,17 @@ export function isWebKitEngine(): boolean {
  * textura. O próprio three.js desvia desse caminho no Safari < 17, e há
  * um bug aberto no WebKit (bugs.webkit.org, nº 309561, mar/2026) com o
  * mesmo sintoma na pilha 2.50/Skia, que é a do WebKitGTK atual do Fedora.
- * Por isso, no WebKit o `createImageBitmap` é escondido durante o
- * carregamento, forçando o `GLTFLoader` a usar o `TextureLoader` comum
- * (elemento `<img>`), e restaurado ao fim — com sucesso ou erro.
+ * No webview do Android o sintoma se repetiu (avatar cinza no Galaxy S24,
+ * 2026-12-17), mesmo com Chrome no UA. Por isso, nesses motores o
+ * `createImageBitmap` é escondido durante o carregamento, forçando o
+ * `GLTFLoader` a usar o `TextureLoader` comum (elemento `<img>`), e
+ * restaurado ao fim — com sucesso ou erro.
  */
 export function loadAvatarModel(url: string): Promise<GLTF> {
   return new Promise((resolve, reject) => {
     let restoreImageBitmap: (() => void) | undefined;
     if (
-      isWebKitEngine() &&
+      shouldHideImageBitmap() &&
       typeof window !== "undefined" &&
       typeof window.createImageBitmap === "function"
     ) {
