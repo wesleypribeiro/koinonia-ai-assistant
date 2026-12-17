@@ -7,8 +7,12 @@ import { ApiError, fetchTasks, type TaskItem } from "@/lib/api";
  * Painel somente leitura da lista local de tarefas (change
  * lista-local-tarefas, decisão 3).
  *
- * Mostra as pendentes (com vencimento primeiro, sem vencimento por
- * último) e as concluídas de hoje, riscadas. Recarrega ao montar,
+ * Fechado por padrão, como um menu: uma barra fina com o título e a
+ * contagem de pendentes, que expande ao tocar — assim o avatar fica
+ * em destaque no console (feedback de Wesley em 2026-12-17, no
+ * celular). Aberto, mostra as pendentes (com vencimento primeiro,
+ * sem vencimento por último) e as concluídas de hoje, riscadas.
+ * Recarrega ao montar,
  * quando `refreshKey` muda (uma resposta do chat executou ação na
  * lista) e pelo botão "Atualizar". Ações continuam por voz/texto —
  * aqui não há botão de concluir nem apagar. No modo de gravação do
@@ -78,7 +82,7 @@ export default function TaskListPanel({ refreshKey = 0 }: TaskListPanelProps) {
   // o render quebra o prerender do Next 16.
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const listId = useId();
 
   const loadTasks = useCallback(async () => {
@@ -109,44 +113,50 @@ export default function TaskListPanel({ refreshKey = 0 }: TaskListPanelProps) {
   const pendingCount =
     tasks === null ? 0 : tasks.filter((task) => !task.concluida).length;
 
+  const countText =
+    pendingCount === 0
+      ? "nenhuma pendente"
+      : pendingCount === 1
+        ? "1 pendente"
+        : `${pendingCount} pendentes`;
+
   return (
     <section
       aria-label="Lista de tarefas"
-      className="w-full max-w-2xl rounded-lg border border-cyan-400/25 bg-slate-900/60 px-4 py-2"
+      className="w-full max-w-2xl rounded-lg border border-cyan-400/25 bg-slate-900/60 p-1"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="font-semibold text-slate-100">Lista de tarefas</h2>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center gap-x-3 rounded-md px-3 py-1 text-left transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
+      >
+        <span className="font-semibold text-slate-100">Lista de tarefas</span>
         {tasks !== null && (
-          <span className="text-sm text-slate-300">
-            {pendingCount === 0
-              ? "nenhuma pendente"
-              : pendingCount === 1
-                ? "1 pendente"
-                : `${pendingCount} pendentes`}
-          </span>
+          <span className="text-sm text-slate-300">{countText}</span>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadTasks()}
-            className="min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-3 py-1 text-sm text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
-          >
-            Atualizar
-          </button>
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={() => setExpanded((value) => !value)}
-            className="min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-3 py-1 text-sm text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
-          >
-            {expanded ? "Recolher" : "Expandir"}
-          </button>
-        </div>
-      </div>
+        {tasks === null && error !== null && (
+          <span className="text-sm text-red-300">indisponível</span>
+        )}
+        <svg
+          aria-hidden="true"
+          className="ml-auto h-5 w-5 shrink-0 text-cyan-100"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path
+            d={expanded ? "M5 12l5-5 5 5" : "M5 8l5 5 5-5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
 
       {expanded && (
-        <div id={listId}>
+        <div id={listId} className="px-3 pb-2">
           {tasks === null && error === null && (
             <p role="status" className="py-1 text-sm text-slate-300">
               Carregando a lista…
@@ -208,6 +218,15 @@ export default function TaskListPanel({ refreshKey = 0 }: TaskListPanelProps) {
               })}
             </ul>
           )}
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => void loadTasks()}
+              className="min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg border border-cyan-400/30 px-3 py-1 text-sm text-cyan-100 transition-colors hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 motion-reduce:transition-none"
+            >
+              Atualizar
+            </button>
+          </div>
         </div>
       )}
     </section>

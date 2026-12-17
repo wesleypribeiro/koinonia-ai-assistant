@@ -63,6 +63,10 @@ const TAREFAS = [
   },
 ];
 
+function abrirPainel() {
+  fireEvent.click(screen.getByRole("button", { name: /Lista de tarefas/ }));
+}
+
 describe("TaskListPanel", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
@@ -71,6 +75,10 @@ describe("TaskListPanel", () => {
   it("carrega e mostra pendentes e concluídas de hoje", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
+    // Fechado por padrão: só a barra com a contagem; a lista abre no toque.
+    expect(await screen.findByText("2 pendentes")).toBeInTheDocument();
+    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
+    abrirPainel();
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     expect(screen.getByText("dentista")).toBeInTheDocument();
     expect(screen.getByText("18/12, 14:00")).toBeInTheDocument();
@@ -78,7 +86,6 @@ describe("TaskListPanel", () => {
     expect(screen.getByText("concluída hoje")).toBeInTheDocument();
     // Concluída de outro dia não aparece no painel.
     expect(screen.queryByText("concluída antiga")).not.toBeInTheDocument();
-    expect(screen.getByText("2 pendentes")).toBeInTheDocument();
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
       "http://localhost:8000/tasks",
     );
@@ -87,10 +94,11 @@ describe("TaskListPanel", () => {
   it("mostra o estado vazio com o exemplo de comando", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
+    expect(await screen.findByText("nenhuma pendente")).toBeInTheDocument();
+    abrirPainel();
     expect(
       await screen.findByText(/Nenhuma tarefa pendente/),
     ).toBeInTheDocument();
-    expect(screen.getByText("nenhuma pendente")).toBeInTheDocument();
   });
 
   it("recarrega quando refreshKey muda (ação executada no chat)", async () => {
@@ -98,24 +106,28 @@ describe("TaskListPanel", () => {
       .mockResolvedValueOnce(jsonResponse({ tarefas: [] }))
       .mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     const { rerender } = render(<TaskListPanel refreshKey={0} />);
-    await screen.findByText(/Nenhuma tarefa pendente/);
+    await screen.findByText("nenhuma pendente");
     rerender(<TaskListPanel refreshKey={1} />);
+    // A contagem na barra fechada acompanha a ação executada no chat.
+    expect(await screen.findByText("2 pendentes")).toBeInTheDocument();
+    abrirPainel();
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
   });
 
-  it("recolhe e expande a lista com aria-expanded", async () => {
+  it("começa fechado como menu e abre/fecha com aria-expanded", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: TAREFAS }));
     render(<TaskListPanel />);
-    await screen.findByText("comprar leite");
-    const toggle = screen.getByRole("button", { name: "Recolher" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(toggle);
+    await screen.findByText("2 pendentes");
+    const toggle = screen.getByRole("button", { name: /Lista de tarefas/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
-    const expand = screen.getByRole("button", { name: "Expandir" });
-    expect(expand).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(expand);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByText("comprar leite")).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("comprar leite")).not.toBeInTheDocument();
   });
 
   it("mostra erro explícito quando o backend falha", async () => {
@@ -123,6 +135,9 @@ describe("TaskListPanel", () => {
       jsonResponse({ detail: "backend fora do ar" }, 503),
     );
     render(<TaskListPanel />);
+    // Fechado, a barra avisa; aberto, o erro aparece por extenso.
+    expect(await screen.findByText("indisponível")).toBeInTheDocument();
+    abrirPainel();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar a lista: backend fora do ar",
     );
@@ -131,11 +146,12 @@ describe("TaskListPanel", () => {
   it("botões têm alvo de toque de 44px", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: [] }));
     render(<TaskListPanel />);
-    await screen.findByText(/Nenhuma tarefa pendente/);
-    for (const name of ["Atualizar", "Recolher"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button).toHaveClass("min-h-11");
-      expect(button).toHaveClass("min-w-11");
-    }
+    await screen.findByText("nenhuma pendente");
+    const toggle = screen.getByRole("button", { name: /Lista de tarefas/ });
+    expect(toggle).toHaveClass("min-h-11");
+    abrirPainel();
+    const atualizar = screen.getByRole("button", { name: "Atualizar" });
+    expect(atualizar).toHaveClass("min-h-11");
+    expect(atualizar).toHaveClass("min-w-11");
   });
 });
