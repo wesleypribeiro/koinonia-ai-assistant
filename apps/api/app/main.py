@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings  # noqa: F401 — a importação valida o ambiente
-from app.routers import chat, health, synthesize, transcribe
+from app.routers import chat, health, synthesize, tasks, transcribe
 from app.services.voice_provider import (
     build_colab_rvc_provider,
     build_local_rvc_provider,
@@ -83,6 +83,7 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(chat.router)
+app.include_router(tasks.router)
 app.include_router(transcribe.router)
 app.include_router(synthesize.router)
 

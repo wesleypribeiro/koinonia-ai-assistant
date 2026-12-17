@@ -20,20 +20,23 @@ describe("Home", () => {
     document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
+      vi.fn(async (url: Parameters<typeof fetch>[0]) => ({
         ok: true,
         status: 200,
-        json: async () => ({
-          status: "ok",
-          service: "koinonia-ai-assistant",
-          environment: "test",
-          rvc: {
-            available: true,
-            reason: null,
-            provider: "rvc-local",
-            model: "Eric_Cartman_PTBR",
-          },
-        }),
+        json: async () =>
+          String(url).endsWith("/tasks")
+            ? { tarefas: [] }
+            : {
+                status: "ok",
+                service: "koinonia-ai-assistant",
+                environment: "test",
+                rvc: {
+                  available: true,
+                  reason: null,
+                  provider: "rvc-local",
+                  model: "Eric_Cartman_PTBR",
+                },
+              },
       })),
     );
   });
@@ -101,8 +104,12 @@ describe("Home", () => {
       screen.getByRole("button", { name: "Parar gravação" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Gravando")).toBeInTheDocument();
-    // Faixa de status, rodapé e botão de tela cheia somem da tela.
+    // Faixa de status, painel da lista, rodapé e botão de tela
+    // cheia somem da tela.
     expect(screen.queryByText("rvc-local")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Lista de tarefas" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText("http://localhost:8000", { selector: "code" }),
     ).not.toBeInTheDocument();
@@ -122,6 +129,14 @@ describe("Home", () => {
         name: "Sugestões para a demonstração",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("exibe o painel da lista de tarefas fora do modo de gravação", async () => {
+    render(<Home />);
+    expect(
+      await screen.findByRole("region", { name: "Lista de tarefas" }),
+    ).toBeInTheDocument();
+    await screen.findByText("rvc-local");
   });
 
   it("desativar a gravação restaura a interface e sai da tela cheia", async () => {

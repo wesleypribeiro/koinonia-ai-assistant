@@ -46,6 +46,8 @@ koinonia-ai-assistant/
 │   │   │   ├── RecordingToggle.tsx     # Botão do modo de gravação
 │   │   │   ├── RecordingToggle.test.tsx
 │   │   │   ├── ServiceWorkerRegister.tsx # Registro do service worker (PWA)
+│   │   │   ├── TaskListPanel.tsx     # Painel somente leitura da lista local
+│   │   │   ├── TaskListPanel.test.tsx
 │   │   │   ├── WakeWordListener.tsx    # Escuta por voz: estados e botão
 │   │   │   └── WakeWordListener.test.tsx
 │   │   ├── eslint.config.mjs
@@ -96,16 +98,20 @@ koinonia-ai-assistant/
 │       │   ├── routers/
 │       │   │   ├── health.py     # GET /health
 │       │   │   ├── chat.py       # POST /chat
+│       │   │   ├── tasks.py      # GET /tasks (somente leitura)
 │       │   │   ├── transcribe.py # POST /transcribe
 │       │   │   └── synthesize.py # POST /synthesize
 │       │   ├── schemas/
 │       │   │   ├── health.py        # HealthResponse (Pydantic)
-│       │   │   ├── chat.py          # ChatRequest/ChatResponse/ChatMessage
+│       │   │   ├── chat.py          # ChatRequest/ChatResponse/ChatMessage/ChatAction
+│       │   │   ├── tasks.py         # TaskResponse/TaskListResponse
 │       │   │   ├── transcription.py # TranscriptionResponse
 │       │   │   └── synthesis.py     # SynthesisRequest
 │       │   └── services/
 │       │       ├── health.py        # Lógica do estado de saúde (inclui RVC)
-│       │       ├── llm.py           # LLM (OpenAI API); ProviderError em falha
+│       │       ├── llm.py           # LLM (OpenAI API) + laço de tool calling
+│       │       ├── tasks.py         # Lista local: JSON atômico fora do Git
+│       │       ├── tools.py         # Ferramentas da lista para o modelo
 │       │       ├── transcription.py # STT (Whisper API) + validação de áudio
 │       │       ├── speech.py        # TTS (Edge TTS) → pipeline de áudio
 │       │       ├── audio_pipeline.py# Ponto de extensão do áudio (RVC)
@@ -121,6 +127,8 @@ koinonia-ai-assistant/
 │           ├── test_config.py
 │           ├── test_health.py
 │           ├── test_chat.py
+│           ├── test_tasks.py
+│           ├── test_tools.py
 │           ├── test_transcribe.py
 │           └── test_synthesize.py
 └── openspec/
@@ -146,8 +154,8 @@ Diretórios gerados e ignorados pelo Git (`node_modules/`, `.next/`, `.venv/`, `
 
 - O frontend fala com o backend por HTTP. A base URL vem de `NEXT_PUBLIC_API_URL` (validada com Zod em `apps/web/lib/config.ts`, padrão `http://localhost:8000`), com override editável na interface (`getApiBaseUrl()`, persistido em `localStorage` — change `versoes-fedora-android`).
 - Os formatos de requisição/resposta serão definidos por change, com Zod no frontend e esquemas Pydantic no backend — nunca por inferência a partir de exemplos.
-- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>", "rvc": {"available": false, "reason": "...", "provider": null, "model": null, "fallback_reason": null}}`), `POST /chat` (mensagem + histórico → resposta do LLM), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR, ou WAV com a voz RVC quando um provedor está ativo; cabeçalho `X-Koinonia-RVC: converted | unavailable | disabled`).
-- O backend é sem estado: o histórico da conversa vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a camada RVC converte o áudio com a voz personalizada quando o `LocalRVCProvider` está disponível; sem modelo, o áudio original é devolvido sem alteração.
+- Endpoints: `GET /health` (HTTP 200 com `{"status": "ok", "service": "koinonia-ai-assistant", "environment": "<APP_ENV>", "rvc": {"available": false, "reason": "...", "provider": null, "model": null, "fallback_reason": null}}`), `POST /chat` (mensagem + histórico → resposta do LLM + `actions` executadas), `GET /tasks` (lista local de tarefas, somente leitura), `POST /transcribe` (áudio → texto pt-BR) e `POST /synthesize` (texto → áudio MP3 pt-BR, ou WAV com a voz RVC quando um provedor está ativo; cabeçalho `X-Koinonia-RVC: converted | unavailable | disabled`).
+- O backend é sem estado para a conversa: o histórico vive no frontend, em memória durante a sessão, e é enviado em cada `POST /chat`. A única persistência é a lista local de tarefas (change `lista-local-tarefas`), num arquivo JSON local fora do Git — ver a seção própria abaixo. O áudio da síntese passa por `services/audio_pipeline.py` — ponto de extensão onde a camada RVC converte o áudio com a voz personalizada quando o `LocalRVCProvider` está disponível; sem modelo, o áudio original é devolvido sem alteração.
 
 ## Responsabilidades no backend
 
@@ -238,18 +246,28 @@ Implementadas na change `versoes-fedora-android` (tarefas 3.1–3.4, 4.1–4.4):
 
 Implementado na change `reels-recording` (só frontend; o backend não muda):
 
-- `app/page.tsx` — estado `recording` na página: em modo de gravação, a faixa de status do provedor, o rodapé com a URL do backend e o botão de tela cheia não são renderizados, o título continua visível, aparece o indicador "Gravando" (ponto vermelho + texto) e o console ganha `max-w-[calc(100dvh_*_9_/_16)]` centralizado (enquadramento 9:16). Ativar a gravação entra em tela cheia e desativar sai dela; sair da tela cheia pelo Esc não desativa o modo de gravação.
+- `app/page.tsx` — estado `recording` na página: em modo de gravação, a faixa de status do provedor, o painel da lista de tarefas, o rodapé com a URL do backend e o botão de tela cheia não são renderizados, o título continua visível, aparece o indicador "Gravando" (ponto vermelho + texto) e o console ganha `max-w-[calc(100dvh_*_9_/_16)]` centralizado (enquadramento 9:16). Ativar a gravação entra em tela cheia e desativar sai dela; sair da tela cheia pelo Esc não desativa o modo de gravação.
 - `components/RecordingToggle.tsx` — botão "Gravar Reels" / "Parar gravação" com `aria-pressed`; só alterna o estado, a tela cheia é efeito colateral na página.
 - `components/DemoScript.tsx` — painel de demonstração (só em modo de gravação): um botão por fala fixa; o clique envia a mensagem pelo `sendMessage` da conversa; botões desativados enquanto a conversa está ocupada.
 - `lib/demo-script.ts` — lista fixa `DEMO_SUGGESTIONS` (5 falas em português brasileiro).
 - `lib/fullscreen.ts` — helper `enterFullscreen()` / `exitFullscreen()` com chamadas guardadas, usado pelo botão de tela cheia e pelo modo de gravação.
 - O modo de gravação não captura vídeo no navegador: só prepara a tela para captura externa.
 
+## Lista local de tarefas (comandos de voz)
+
+Implementada na change `lista-local-tarefas` (aprovada por Wesley em 2026-12-17 com as quatro recomendações: sem disparo falado na v1, JSON local, painel somente leitura, vencimento opcional; calendário externo e automação residencial fora). Verificação no Fedora (tarefa 4.2) pendente.
+
+- `services/tasks.py` — `TaskStore`: lista persistida num arquivo JSON local (`TASKS_FILE_PATH`, padrão `apps/api/data/tarefas.json`, fora do Git), escrita atômica (temporário + rename), lock em memória e relógio injetável. Arquivo ausente é lista vazia; arquivo corrompido é preservado, o erro vai para o log, a leitura responde vazia e as escritas são recusadas com `TaskStoreError` em vez de sobrescrever dados recuperáveis. Busca por título ignora maiúsculas e acentos e aceita correspondência parcial.
+- `services/tools.py` — `TaskTools`: as únicas ferramentas são `criar_tarefa`, `listar_tarefas` (`hoje` | `pendentes` | `todas`), `concluir_tarefa` e `apagar_tarefa`, com definições de tool calling e validação de argumentos no backend. Erro de ferramenta (argumento inválido, título ambíguo/inexistente) volta como resultado de erro para o modelo explicar falando — nunca HTTP 500. Ação bem-sucedida gera um resumo legível para o campo `actions` da resposta.
+- `services/llm.py` — laço de tool calling limitado a 4 rodadas de ferramentas por resposta; atingido o limite, uma última chamada sem ferramentas pede o texto final (sem laço infinito). A cada chamada, o backend acrescenta ao contexto a data/hora atuais no fuso da lista (`TASKS_TIMEZONE`, padrão `America/Sao_Paulo`) e as instruções da lista — incluindo pedir confirmação antes de apagar — mesmo com `SYSTEM_PROMPT` próprio.
+- `routers/tasks.py` — `GET /tasks` somente leitura, nas mesmas origens CORS da API; escrita só pelas ferramentas da conversa, para o comportamento ser um só. O `POST /chat` devolve também `actions` (ferramenta + resumo); clientes antigos ignoram o campo.
+- `components/TaskListPanel.tsx` — painel somente leitura no console (abaixo da faixa de status, recolhível): pendentes com vencimento primeiro e sem vencimento por último, concluídas de hoje riscadas, estado sempre em texto (vencida/concluída, nunca só cor). Recarrega ao montar, pelo botão "Atualizar" e quando uma resposta do chat traz `actions` (a página incrementa `refreshKey` via `onActionsExecuted` do `ChatConversation`). No modo de gravação do Reels o painel não é renderizado. Sem disparo falado do lembrete na v1 (decisão 1) — desenho da fase seguinte no `design.md` da change.
+
 ## Configuração e segurança
 
 - **Frontend:** apenas `NEXT_PUBLIC_API_URL` e `NEXT_PUBLIC_WAKE_WORD_MODEL_URL`. Nenhuma chave de API, em código, variável pública ou requisição. O endereço do backend editável na interface é configuração pública (não é segredo) e vive só no `localStorage` do navegador. Os modelos de wake word (`.onnx`) são arquivos locais, nunca versionados.
 - **Backend:** `APP_ENV` é obrigatória e validada na importação de `app.config` — sem ela, o processo falha com `RuntimeError: Variável(is) de ambiente obrigatória(s) ausente(s): APP_ENV`. `API_HOST`, `API_PORT` e `LOG_LEVEL` são opcionais, com padrões.
-- **Git:** `.env`, credenciais, `*.pth`, `*.index`, `*.onnx`, arquivos de voz e gravações são ignorados (ver `.gitignore` na raiz); os `.wasm` do ONNX Runtime Web copiados para `apps/web/public/ort/` também são ignorados (artefatos de instalação).
+- **Git:** `.env`, credenciais, `*.pth`, `*.index`, `*.onnx`, arquivos de voz, gravações e a lista local de tarefas (`apps/api/data/`) são ignorados (ver `.gitignore` na raiz); os `.wasm` do ONNX Runtime Web copiados para `apps/web/public/ort/` também são ignorados (artefatos de instalação).
 
 ## Qualidade e testes
 

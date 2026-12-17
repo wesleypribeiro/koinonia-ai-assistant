@@ -5,6 +5,7 @@ import ChatConversation from "@/components/ChatConversation";
 import BackendUrlSettings from "@/components/BackendUrlSettings";
 import FullscreenToggle from "@/components/FullscreenToggle";
 import ProviderStatus from "@/components/ProviderStatus";
+import TaskListPanel from "@/components/TaskListPanel";
 import RecordingToggle from "@/components/RecordingToggle";
 import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
 
@@ -19,13 +20,19 @@ import { enterFullscreen, exitFullscreen } from "@/lib/fullscreen";
  * os indicadores de latência vivem no ChatConversation.
  *
  * Modo de gravação (change reels-recording): ao ativar, a faixa de
- * status, o rodapé com a URL do backend e o botão de tela cheia não
- * são renderizados, o console é enquadrado em 9:16 e o navegador
- * entra em tela cheia. Sair da tela cheia pelo Esc NÃO desativa o
- * modo de gravação — só o botão "Parar gravação" desativa.
+ * status, o painel da lista de tarefas, o rodapé com a URL do
+ * backend e o botão de tela cheia não são renderizados, o console é
+ * enquadrado em 9:16 e o navegador entra em tela cheia. Sair da tela
+ * cheia pelo Esc NÃO desativa o modo de gravação — só o botão
+ * "Parar gravação" desativa.
+ *
+ * Painel da lista (change lista-local-tarefas): somente leitura,
+ * abaixo da faixa de status; recarrega quando uma resposta executa
+ * ação na lista.
  */
 export default function Home() {
   const [recording, setRecording] = useState(false);
+  const [tasksRefreshKey, setTasksRefreshKey] = useState(0);
 
   const toggleRecording = useCallback(() => {
     if (recording) {
@@ -71,7 +78,11 @@ export default function Home() {
         </div>
       </header>
       {!recording && <ProviderStatus />}
-      <ChatConversation recording={recording} />
+      {!recording && <TaskListPanel refreshKey={tasksRefreshKey} />}
+      <ChatConversation
+        recording={recording}
+        onActionsExecuted={() => setTasksRefreshKey((value) => value + 1)}
+      />
       {!recording && <BackendUrlSettings />}
     </main>
   );

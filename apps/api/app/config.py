@@ -10,6 +10,7 @@ a variável ausente — em vez de iniciar parcialmente.
 import ipaddress
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 
@@ -92,8 +93,42 @@ class Settings:
             "SYSTEM_PROMPT",
             "Você é a Lili, uma assistente pessoal de inteligência "
             "artificial da Koinonia Dev. Responda em português brasileiro, "
-            "de forma clara, amigável e direta.",
+            "de forma clara, amigável e direta. Você mantém uma lista "
+            "local de tarefas do usuário e pode criar, listar, concluir "
+            "e apagar tarefas quando ele pedir.",
         )
+        # Lista local de tarefas (change lista-local-tarefas): arquivo
+        # JSON local, fora do Git — é dado pessoal, sem conta externa.
+        # Caminho relativo é resolvido a partir de apps/api (como o
+        # .env); o padrão é apps/api/data/tarefas.json.
+        tasks_file_path = os.environ.get(
+            "TASKS_FILE_PATH", "data/tarefas.json"
+        ).strip()
+        if not tasks_file_path:
+            raise RuntimeError(
+                "TASKS_FILE_PATH inválido: caminho vazio. Use um "
+                "caminho de arquivo (padrão: data/tarefas.json, "
+                "relativo a apps/api)."
+            )
+        tasks_path = Path(tasks_file_path).expanduser()
+        if not tasks_path.is_absolute():
+            tasks_path = Path(__file__).resolve().parent.parent / tasks_path
+        self.tasks_file_path = tasks_path
+        # Fuso da lista: resolve "hoje", "amanhã às 14h" e os
+        # vencimentos. Inválido falha na inicialização, como as
+        # outras variáveis — nunca interpreta datas no fuso errado
+        # em silêncio.
+        self.tasks_timezone = os.environ.get(
+            "TASKS_TIMEZONE", "America/Sao_Paulo"
+        ).strip()
+        try:
+            self.tasks_tzinfo = ZoneInfo(self.tasks_timezone)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise RuntimeError(
+                "TASKS_TIMEZONE inválido: "
+                f"{self.tasks_timezone!r}. Use um nome de fuso IANA "
+                "(padrão: America/Sao_Paulo)."
+            ) from exc
         # Edge TTS (síntese de fala, sem chave de API).
         self.tts_voice = os.environ.get("TTS_VOICE", "pt-BR-FranciscaNeural")
         # Limites documentados da conversa (ver README.md).

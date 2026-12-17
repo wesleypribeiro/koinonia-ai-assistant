@@ -47,6 +47,12 @@ type Status = "idle" | "listening" | "processing" | "speaking";
 type ChatConversationProps = {
   recording?: boolean;
   /**
+   * Chamado quando uma resposta executou ação na lista local de
+   * tarefas (change lista-local-tarefas): a página recarrega o
+   * painel da lista.
+   */
+  onActionsExecuted?: () => void;
+  /**
    * Motor de wake word (change versoes-fedora-android). Quando não
    * informado, cria o motor openWakeWord; `null` desativa a escuta.
    * Nos testes, passa-se o motor falso.
@@ -63,6 +69,7 @@ const STATUS_LABEL: Record<Exclude<Status, "idle">, string> = {
 export default function ChatConversation({
   recording = false,
   wakeWordEngine,
+  onActionsExecuted,
 }: ChatConversationProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -252,7 +259,11 @@ export default function ChatConversation({
     setStatus("processing");
     setWaitingForReply(true);
     try {
-      const reply = await sendChatMessage(history, trimmed);
+      const { reply, actions } = await sendChatMessage(history, trimmed);
+      if (actions.length > 0) {
+        // A lista mudou: o painel recarrega já, enquanto ela fala.
+        onActionsExecuted?.();
+      }
       // A resposta NÃO aparece inteira de uma vez: cada trecho é
       // revelado no histórico quando o áudio dele começa a tocar.
       await playReplyAudio(reply, history, userMessage);

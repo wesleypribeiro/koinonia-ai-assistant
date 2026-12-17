@@ -24,6 +24,10 @@ apps/desktop/src-tauri/gen/android/local.properties
 apps/desktop/src-tauri/gen/android/app/src/main/assets/
 *.tsbuildinfo
 
+# Lista local de tarefas (change lista-local-tarefas) — dado pessoal,
+# nunca versionar
+apps/api/data/
+
 # Variáveis de ambiente e credenciais — NUNCA versionar valores reais
 .env
 .env.local

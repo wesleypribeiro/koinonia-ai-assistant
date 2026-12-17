@@ -10,6 +10,8 @@ Nome provisório do projeto: **Koinonia AI Assistant**.
 
 A persona da assistente é **Lili AI** (avatar 3D da Lili, título da página e do console, saudação padrão do `SYSTEM_PROMPT`) — o nome do projeto e do repositório continua `koinonia-ai-assistant`. O modelo 3D é gerado externamente (Avaturn, plano Basic gratuito) e nunca entra no repo público, assim como as fotos da Lili.
 
+A primeira capacidade de ação da assistente é a lista local de tarefas (change `lista-local-tarefas`, aprovada por Wesley em 2026-12-17): criar, listar, concluir e apagar tarefas por voz e texto, com tool calling no backend e a lista num arquivo JSON local fora do Git. Calendário externo e automação residencial continuam fora do escopo, por decisão dele; o disparo falado do lembrete ficou para uma fase seguinte.
+
 Versões instaláveis e ativação por voz são o assunto da change `versoes-fedora-android` (proposta em elaboração em 2026-12-10): uma versão Fedora (desktop) e uma versão Android (celular), com a palavra "Lili" detectada no dispositivo para ativar a assistente, como a Alexa. O backend (RVC/Applio/Colab) continua no Fedora/Colab — o celular é só cliente.
 
 ## Stack tecnológica
@@ -34,12 +36,14 @@ Versões instaláveis e ativação por voz são o assunto da change `versoes-fed
 Mesmo modelo RVC e áudio de aproximadamente cinco segundos. Resultados obtidos repetindo o mesmo áudio; deverão ser validados com entradas diferentes.
 
 Processamento local no Fedora:
+
 - Dispositivo: CPU.
 - Threads: 4.
 - Primeira conversão: 18,34 segundos.
 - Média aquecida: 5,40 segundos.
 
 Processamento no Google Colab:
+
 - GPU: NVIDIA T4.
 - Primeira conversão: 8,01 segundos.
 - Média aquecida: 0,34 segundo.
@@ -74,7 +78,7 @@ A otimização foi realizada mantendo o processo Python ativo e os modelos carre
 - Integrações com calendários ou e-mails.
 - Hospedagem de produção.
 
-(O "Aplicativo mobile" saiu desta lista com a change `versoes-fedora-android`, que cria a versão Android.)
+(O "Aplicativo mobile" saiu desta lista com a change `versoes-fedora-android`, que cria a versão Android. A lista local de tarefas da change `lista-local-tarefas` é um arquivo local, não um banco de dados; automação residencial e integrações com calendários ou e-mails seguem excluídas, por decisão de Wesley em 2026-12-17.)
 
 ## Testes
 

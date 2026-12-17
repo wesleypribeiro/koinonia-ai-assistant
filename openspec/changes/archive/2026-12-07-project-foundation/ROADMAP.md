@@ -67,9 +67,9 @@ Versão Fedora (desktop) e versão Android (celular) do aplicativo, com ativaç�
 
 Depende de: `jarvis-interface`, `avatar-lili`.
 
-## 10. `lista-local-tarefas` — proposta em elaboração em 2026-12-17
+## 10. `lista-local-tarefas` — aprovada e implementada em 2026-12-17; verificação no Fedora pendente
 
-Primeira capacidade de ação da assistente: uma lista local de tarefas/lembretes dentro do próprio projeto, comandada por voz e texto ("Lili, adiciona comprar leite", "quais são minhas tarefas de hoje?"). O backend ganha tool calling (o modelo pede a ação, o backend executa e ela confirma falando) e a lista vive num arquivo local fora do Git. Escopo decidido por Wesley em 2026-12-17: só a lista local — calendário externo e automação residencial continuam fora. A proposta precisa da aprovação dele antes de qualquer implementação (as decisões principais são: disparo falado do lembrete na v1 ou não, JSON vs SQLite, painel visual no console e vencimento opcional).
+Primeira capacidade de ação da assistente: uma lista local de tarefas/lembretes dentro do próprio projeto, comandada por voz e texto ("Lili, adiciona comprar leite", "quais são minhas tarefas de hoje?"). O backend ganha tool calling (o modelo pede a ação, o backend executa e ela confirma falando) e a lista vive num arquivo local fora do Git. Escopo decidido por Wesley em 2026-12-17: só a lista local — calendário externo e automação residencial continuam fora. Wesley aprovou a proposta em 2026-12-17 com as quatro recomendações (sem disparo falado na v1, JSON local, painel somente leitura, vencimento opcional) e a implementação das tarefas 1.1–4.1 foi concluída na mesma data; falta a verificação no Fedora (tarefa 4.2, dele) antes do arquivamento.
 
 Depende de: `voice-conversation-core`, `versoes-fedora-android` (a ativação por voz é o caminho natural do comando, mas a lista também funciona por texto e pelo botão).
 

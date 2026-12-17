@@ -12,6 +12,28 @@ export type ChatMessage = {
   content: string;
 };
 
+/** Uma ação executada durante a resposta (change lista-local-tarefas). */
+export type ChatAction = {
+  tool: string;
+  summary: string;
+};
+
+/** Resposta do chat: texto falado + ações executadas na lista. */
+export type ChatReply = {
+  reply: string;
+  actions: ChatAction[];
+};
+
+/** Uma tarefa da lista local (somente leitura na interface). */
+export type TaskItem = {
+  id: string;
+  titulo: string;
+  vencimento: string | null;
+  concluida: boolean;
+  criadaEm: string;
+  concluidaEm: string | null;
+};
+
 export type RvcHealth = {
   available: boolean;
   reason: string | null;
@@ -61,11 +83,15 @@ async function readErrorMessage(response: Response): Promise<string> {
   return `Falha na requisição (HTTP ${response.status}).`;
 }
 
-/** Envia mensagem + histórico da sessão e devolve a resposta do LLM. */
+/**
+ * Envia mensagem + histórico da sessão e devolve a resposta do LLM
+ * com as ações executadas (ferramentas da lista local). Backends
+ * antigos, sem o campo `actions`, devolvem a lista vazia.
+ */
 export async function sendChatMessage(
   history: ChatMessage[],
   message: string,
-): Promise<string> {
+): Promise<ChatReply> {
   const response = await fetch(`${getApiBaseUrl()}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -74,8 +100,66 @@ export async function sendChatMessage(
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response));
   }
-  const body = (await response.json()) as { reply: string };
-  return body.reply;
+  const body = (await response.json()) as {
+    reply: string;
+    actions?: unknown;
+  };
+  const actions: ChatAction[] = Array.isArray(body.actions)
+    ? body.actions.flatMap((action) => {
+        if (
+          typeof action === "object" &&
+          action !== null &&
+          typeof (action as { tool?: unknown }).tool === "string" &&
+          typeof (action as { summary?: unknown }).summary === "string"
+        ) {
+          const valid = action as { tool: string; summary: string };
+          return [{ tool: valid.tool, summary: valid.summary }];
+        }
+        return [];
+      })
+    : [];
+  return { reply: body.reply, actions };
+}
+
+/** Consulta a lista local de tarefas (somente leitura). */
+export async function fetchTasks(): Promise<TaskItem[]> {
+  const response = await fetch(`${getApiBaseUrl()}/tasks`);
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response));
+  }
+  const body = (await response.json()) as { tarefas?: unknown };
+  if (!Array.isArray(body.tarefas)) {
+    throw new ApiError(
+      response.status,
+      "Resposta da lista de tarefas em formato inesperado.",
+    );
+  }
+  return body.tarefas.flatMap((item) => {
+    if (typeof item !== "object" || item === null) {
+      return [];
+    }
+    const task = item as Record<string, unknown>;
+    if (
+      typeof task.id !== "string" ||
+      typeof task.titulo !== "string" ||
+      typeof task.concluida !== "boolean" ||
+      typeof task.criada_em !== "string"
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: task.id,
+        titulo: task.titulo,
+        vencimento:
+          typeof task.vencimento === "string" ? task.vencimento : null,
+        concluida: task.concluida,
+        criadaEm: task.criada_em,
+        concluidaEm:
+          typeof task.concluida_em === "string" ? task.concluida_em : null,
+      },
+    ];
+  });
 }
 
 /** Envia o áudio gravado e devolve a transcrição em português brasileiro. */

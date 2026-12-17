@@ -187,3 +187,73 @@ def test_api_host_rejects_empty_value() -> None:
     result = _run_host_with_env(env)
     assert result.returncode != 0
     assert "API_HOST" in result.stderr
+
+
+def _run_tasks_config_with_env(
+    env: dict[str, str],
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from app.config import settings; "
+            "print(settings.tasks_file_path); "
+            "print(settings.tasks_timezone)",
+        ],
+        cwd=API_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _env_without_tasks() -> dict[str, str]:
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key not in ("APP_ENV", "TASKS_FILE_PATH", "TASKS_TIMEZONE")
+    }
+
+
+def test_tasks_config_defaults() -> None:
+    """Padrões da lista local: apps/api/data/tarefas.json e
+    America/Sao_Paulo (change lista-local-tarefas)."""
+    env = {**_env_without_tasks(), "APP_ENV": "test"}
+    result = _run_tasks_config_with_env(env)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.strip().splitlines()
+    assert lines[0] == str(API_ROOT / "data" / "tarefas.json")
+    assert lines[1] == "America/Sao_Paulo"
+
+
+def test_tasks_config_relative_path_resolves_from_api_root() -> None:
+    env = {
+        **_env_without_tasks(),
+        "APP_ENV": "test",
+        "TASKS_FILE_PATH": "minhas-tarefas.json",
+        "TASKS_TIMEZONE": "America/Fortaleza",
+    }
+    result = _run_tasks_config_with_env(env)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.strip().splitlines()
+    assert lines[0] == str(API_ROOT / "minhas-tarefas.json")
+    assert lines[1] == "America/Fortaleza"
+
+
+def test_tasks_config_rejects_empty_path() -> None:
+    env = {**_env_without_tasks(), "APP_ENV": "test", "TASKS_FILE_PATH": ""}
+    result = _run_tasks_config_with_env(env)
+    assert result.returncode != 0
+    assert "TASKS_FILE_PATH" in result.stderr
+
+
+def test_tasks_config_rejects_invalid_timezone() -> None:
+    env = {
+        **_env_without_tasks(),
+        "APP_ENV": "test",
+        "TASKS_TIMEZONE": "Fuso/Inventado",
+    }
+    result = _run_tasks_config_with_env(env)
+    assert result.returncode != 0
+    assert "TASKS_TIMEZONE" in result.stderr

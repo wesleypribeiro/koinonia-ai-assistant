@@ -46,6 +46,8 @@ cp apps/api/.env.example apps/api/.env
 | `OPENAI_MODEL`                    | `apps/api` | Não (padrão: `gpt-4o-mini`)                                                                             | Modelo do LLM                                                                                                                                  |
 | `OPENAI_TRANSCRIBE_MODEL`         | `apps/api` | Não (padrão: `whisper-1`)                                                                               | Modelo de transcrição                                                                                                                          |
 | `SYSTEM_PROMPT`                   | `apps/api` | Não (padrão: Lili, assistente pessoal da Koinonia Dev, em pt-BR — ver `apps/api/app/config.py`)         | Personalidade da assistente                                                                                                                    |
+| `TASKS_FILE_PATH`                 | `apps/api` | Não (padrão: `data/tarefas.json`, relativo a `apps/api`)                                                | Arquivo JSON local da lista de tarefas, fora do Git (dado pessoal)                                                                             |
+| `TASKS_TIMEZONE`                  | `apps/api` | Não (padrão: `America/Sao_Paulo`)                                                                       | Fuso da lista de tarefas (nome IANA), para "hoje"/"amanhã às 14h" e os vencimentos                                                             |
 | `TTS_VOICE`                       | `apps/api` | Não (padrão: `pt-BR-FranciscaNeural`)                                                                   | Voz do Edge TTS (pt-BR)                                                                                                                        |
 | `MAX_AUDIO_BYTES`                 | `apps/api` | Não (padrão: `10485760`, 10 MB)                                                                         | Tamanho máximo do áudio de transcrição                                                                                                         |
 | `MAX_HISTORY_MESSAGES`            | `apps/api` | Não (padrão: `40`)                                                                                      | Máximo de mensagens de histórico por requisição de chat                                                                                        |
@@ -132,6 +134,24 @@ O console tem escuta por palavra de ativação (change `versoes-fedora-android`,
 
 **Verificação (tarefa 5.5): pendente** — dizer "Lili, ..." com o app aberto no navegador do Fedora e confirmar a ativação, os falsos positivos/negativos e o desligamento total do microfone.
 
+## Lista local de tarefas (comandos de voz)
+
+A assistente mantém uma lista local de tarefas/lembretes (change `lista-local-tarefas`, aprovada por Wesley em 2026-12-17), comandada por voz e texto pelo fluxo de conversa que já existe — com a palavra "Lili", pelo botão de gravar ou digitando:
+
+- "Lili, adiciona comprar leite" — cria a tarefa e confirma falando.
+- "Me lembra do dentista amanhã às 14h" — cria com vencimento (o backend informa a data/hora atuais ao modelo, no fuso `TASKS_TIMEZONE`, para resolver "amanhã").
+- "Quais são minhas tarefas de hoje?" — lê as pendentes de hoje, as pendentes sem vencimento e as concluídas hoje.
+- "Marca o leite como feito" — conclui a tarefa (por título único ou pelo id que ela acabou de listar).
+- "Apaga a tarefa do dentista" — ela pede confirmação antes de apagar, para um erro de transcrição não sumir com uma tarefa.
+
+Por baixo, é tool calling no backend: o modelo pede a ação (`criar_tarefa`, `listar_tarefas`, `concluir_tarefa`, `apagar_tarefa`), o backend executa num laço limitado e ela confirma falando. Erro de ferramenta (título ambíguo, tarefa não encontrada, vencimento inválido) ela explica falando, sem quebrar a conversa. A resposta do `POST /chat` traz também `actions`, com o que foi executado.
+
+A lista vive num arquivo JSON local (`TASKS_FILE_PATH`, padrão `apps/api/data/tarefas.json`), fora do Git — é dado pessoal, sem conta externa, sem calendário e sem automação residencial (os dois continuam fora do escopo). A escrita é atômica e a lista sobrevive a reinícios do backend; se o arquivo ficar ilegível, ele é preservado para recuperação manual e as escritas são recusadas com erro explícito, em vez de sobrescrever os dados.
+
+No console, o **painel da lista** (abaixo da faixa de status, recolhível) mostra as pendentes e as concluídas de hoje, somente leitura — concluir e apagar continua por voz/texto. Ele recarrega ao abrir, pelo botão "Atualizar" e automaticamente após cada comando executado; no modo de gravação do Reels ele some junto com a faixa de status. **Limitação da v1, por decisão:** o lembrete não dispara falando na hora marcada — ela lê os horários quando você pergunta. O disparo é fase seguinte, se Wesley quiser.
+
+**Verificação (tarefa 4.2): pendente** — comandos por voz e texto no Fedora, reinício do backend e painel atualizando após cada comando.
+
 ## Endereço do backend
 
 O rodapé do console mostra o endereço do backend em uso e o link **"Configurar endereço do backend"** abre o campo para trocá-lo sem recompilar: digite a URL completa (ex.: `http://192.168.1.10:8000`, o IP do Fedora na mesma Wi-Fi) e salve. O valor fica no `localStorage` deste navegador e passa a valer nas próximas chamadas (`/chat`, `/transcribe`, `/synthesize`, `/health`); limpar o campo restaura o padrão (`NEXT_PUBLIC_API_URL`, em geral `http://localhost:8000`). É o que a versão Android usa para alcançar o backend do Fedora (change `versoes-fedora-android`).
@@ -209,7 +229,8 @@ Comparação com a medição local acima, mesmos 6 textos: o Colab foi cerca de 
 | Método | Rota          | Descrição                                                                                                                                                                                                                                                                                               |
 | ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/health`     | Estado do serviço, incluindo `rvc: { available, reason, provider, model }`                                                                                                                                                                                                                              |
-| `POST` | `/chat`       | `{ message, history }` → `{ reply }` (LLM, sem streaming)                                                                                                                                                                                                                                               |
+| `POST` | `/chat`       | `{ message, history }` → `{ reply, actions }` (LLM com tool calling da lista local, sem streaming; `actions` lista as ferramentas executadas na resposta)                                                                                                                                               |
+| `GET`  | `/tasks`      | Lista local de tarefas atual (`{ tarefas: [...] }`), somente leitura — escrita só pelas ferramentas da conversa                                                                                                                                                                                         |
 | `POST` | `/transcribe` | Áudio (`multipart/form-data`, `wav`/`mp3`/`webm`/`ogg`/`m4a`/`mp4`/`flac`, até 10 MB) → `{ text, language: "pt-BR" }`                                                                                                                                                                                   |
 | `POST` | `/synthesize` | `{ text }` → áudio MP3 em português brasileiro, ou WAV com a voz RVC quando o provedor local está ativo (cabeçalho `X-Koinonia-RVC: converted \| unavailable \| disabled`; quando convertido, `X-Koinonia-RVC-Segments` e `X-Koinonia-RVC-Seconds` informam os trechos e a duração medida da conversão) |
 
@@ -281,4 +302,4 @@ Nenhuma funcionalidade é implementada antes da aprovação da especificação c
 
 ## Fora do escopo do MVP
 
-Autenticação, banco de dados, memória de longo prazo, automação residencial, integrações com calendários ou e-mails e hospedagem de produção. O aplicativo mobile (Fedora e Android) e a ativação por voz saíram desta lista na change `versoes-fedora-android` — a escuta com o app aberto, a PWA e as versões Tauri (Fedora e Android) estão implementadas; falta a verificação em aparelho real e o modelo da palavra treinado.
+Autenticação, banco de dados, memória de longo prazo, automação residencial, integrações com calendários ou e-mails e hospedagem de produção. A lista local de tarefas entrou na change `lista-local-tarefas` (arquivo local, não banco de dados; calendário externo e automação residencial seguem fora, por decisão de Wesley em 2026-12-17). O aplicativo mobile (Fedora e Android) e a ativação por voz saíram desta lista na change `versoes-fedora-android` — a escuta com o app aberto, a PWA e as versões Tauri (Fedora e Android) estão implementadas; falta a verificação em aparelho real e o modelo da palavra treinado.

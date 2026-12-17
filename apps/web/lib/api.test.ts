@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   ApiError,
   fetchHealthStatus,
+  fetchTasks,
   sendChatMessage,
   synthesizeSpeech,
   transcribeAudio,
@@ -32,11 +33,13 @@ describe("api do backend de conversa", () => {
   it("envia mensagem e histórico ao chat e devolve a resposta", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValue(jsonResponse({ reply: "Olá! Tudo bem?" }));
-    const reply = await sendChatMessage(
+    const result = await sendChatMessage(
       [{ role: "user", content: "Oi" }],
       "Tudo bem?",
     );
-    expect(reply).toBe("Olá! Tudo bem?");
+    expect(result.reply).toBe("Olá! Tudo bem?");
+    // Backend sem o campo actions: lista vazia.
+    expect(result.actions).toEqual([]);
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8000/chat",
       expect.objectContaining({
@@ -47,6 +50,57 @@ describe("api do backend de conversa", () => {
         }),
       }),
     );
+  });
+
+  it("devolve as ações executadas na resposta do chat", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        reply: "Adicionei comprar leite na lista.",
+        actions: [
+          { tool: "criar_tarefa", summary: "Tarefa criada: comprar leite" },
+        ],
+      }),
+    );
+    const result = await sendChatMessage([], "Adiciona comprar leite");
+    expect(result.actions).toEqual([
+      { tool: "criar_tarefa", summary: "Tarefa criada: comprar leite" },
+    ]);
+  });
+
+  it("consulta a lista local de tarefas", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        tarefas: [
+          {
+            id: "t-1",
+            titulo: "comprar leite",
+            vencimento: null,
+            concluida: false,
+            criada_em: "2026-12-17T00:23:00-03:00",
+            concluida_em: null,
+          },
+        ],
+      }),
+    );
+    const tasks = await fetchTasks();
+    expect(tasks).toEqual([
+      {
+        id: "t-1",
+        titulo: "comprar leite",
+        vencimento: null,
+        concluida: false,
+        criadaEm: "2026-12-17T00:23:00-03:00",
+        concluidaEm: null,
+      },
+    ]);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "http://localhost:8000/tasks",
+    );
+  });
+
+  it("rejeita lista de tarefas em formato inesperado", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ tarefas: "não" }));
+    await expect(fetchTasks()).rejects.toThrow(ApiError);
   });
 
   it("transforma erro do chat em ApiError com o detalhe do backend", async () => {

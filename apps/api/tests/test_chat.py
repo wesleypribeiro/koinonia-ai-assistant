@@ -13,7 +13,7 @@ from app.config import settings
 from app.main import app
 from app.schemas.chat import ChatMessage
 from app.services.errors import ProviderError
-from app.services.llm import generate_reply
+from app.services.llm import ChatReply, generate_reply
 
 client = TestClient(app)
 
@@ -25,10 +25,16 @@ class _FakeCompletions:
         self.reply = reply
         self.calls: list[dict] = []
 
-    def create(self, *, model: str, messages: list[dict]) -> SimpleNamespace:
-        self.calls.append({"model": model, "messages": messages})
+    def create(self, **kwargs) -> SimpleNamespace:
+        self.calls.append(kwargs)
         return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=self.reply))]
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=self.reply, tool_calls=None
+                    )
+                )
+            ]
         )
 
 
@@ -40,13 +46,17 @@ class _FakeChatClient:
 def test_generate_reply_sends_system_prompt_history_and_message() -> None:
     fake = _FakeChatClient()
     history = [ChatMessage(role="user", content="Oi"), ChatMessage(role="assistant", content="Olá!")]
-    reply = generate_reply(history=history, message="Tudo bem?", client=fake)
-    assert reply == "Olá! Como posso ajudar?"
+    result = generate_reply(history=history, message="Tudo bem?", client=fake)
+    assert result.reply == "Olá! Como posso ajudar?"
+    assert result.actions == []
     sent = fake.chat.completions.calls[0]["messages"]
     assert sent[0] == {"role": "system", "content": settings.system_prompt}
-    assert sent[1] == {"role": "user", "content": "Oi"}
-    assert sent[2] == {"role": "assistant", "content": "Olá!"}
-    assert sent[3] == {"role": "user", "content": "Tudo bem?"}
+    # Data/hora atuais + instruções da lista (lista-local-tarefas).
+    assert sent[1]["role"] == "system"
+    assert "criar_tarefa" in sent[1]["content"]
+    assert sent[2] == {"role": "user", "content": "Oi"}
+    assert sent[3] == {"role": "assistant", "content": "Olá!"}
+    assert sent[4] == {"role": "user", "content": "Tudo bem?"}
     assert fake.chat.completions.calls[0]["model"] == settings.openai_model
 
 
@@ -71,14 +81,15 @@ def test_generate_reply_raises_provider_error_when_llm_fails() -> None:
 
 def test_chat_endpoint_returns_reply(monkeypatch) -> None:
     monkeypatch.setattr(
-        "app.routers.chat.generate_reply", lambda **kwargs: "Resposta de teste."
+        "app.routers.chat.generate_reply",
+        lambda **kwargs: ChatReply(reply="Resposta de teste."),
     )
     response = client.post(
         "/chat",
         json={"message": "Olá", "history": [{"role": "user", "content": "Oi"}]},
     )
     assert response.status_code == 200
-    assert response.json() == {"reply": "Resposta de teste."}
+    assert response.json() == {"reply": "Resposta de teste.", "actions": []}
 
 
 def test_chat_endpoint_returns_503_when_llm_fails(monkeypatch) -> None:

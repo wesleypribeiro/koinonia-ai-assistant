@@ -23,7 +23,21 @@ class ChatRequest(BaseModel):
     )
 
 
+class ChatAction(BaseModel):
+    """Uma ação executada durante a resposta (change lista-local-tarefas).
+
+    ``tool`` é o nome da ferramenta e ``summary`` um resumo legível do
+    que foi feito. A interface usa a presença de ações como sinal
+    para recarregar o painel da lista; clientes antigos ignoram o
+    campo.
+    """
+
+    tool: str
+    summary: str
+
+
 class ChatResponse(BaseModel):
-    """Resposta gerada pelo LLM."""
+    """Resposta gerada pelo LLM, com as ações executadas."""
 
     reply: str
+    actions: list[ChatAction] = Field(default_factory=list)
