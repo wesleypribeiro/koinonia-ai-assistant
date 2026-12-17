@@ -41,6 +41,7 @@ Depende de: `voice-conversation-core`, `voice-provider-selection`.
 Validação dos benchmarks existentes com entradas diferentes (não repetir o mesmo áudio), medindo primeira conversão e média aquecida no local (CPU, Fedora), sem inventar resultados.
 
 Referência histórica, não meta — os números do Colab permanecem apenas como referência histórica e não serão validados, pois o provedor Colab foi removido do desenvolvimento em 2026-12-08:
+
 - Local: primeira 18,34 s; média aquecida 5,40 s (CPU, 4 threads, áudio de ~5 s).
 - Colab: primeira 8,01 s; média aquecida 0,34 s (NVIDIA T4, áudio de ~5 s).
 
@@ -66,6 +67,12 @@ Versão Fedora (desktop) e versão Android (celular) do aplicativo, com ativaç�
 
 Depende de: `jarvis-interface`, `avatar-lili`.
 
+## 10. `lista-local-tarefas` — proposta em elaboração em 2026-12-17
+
+Primeira capacidade de ação da assistente: uma lista local de tarefas/lembretes dentro do próprio projeto, comandada por voz e texto ("Lili, adiciona comprar leite", "quais são minhas tarefas de hoje?"). O backend ganha tool calling (o modelo pede a ação, o backend executa e ela confirma falando) e a lista vive num arquivo local fora do Git. Escopo decidido por Wesley em 2026-12-17: só a lista local — calendário externo e automação residencial continuam fora. A proposta precisa da aprovação dele antes de qualquer implementação (as decisões principais são: disparo falado do lembrete na v1 ou não, JSON vs SQLite, painel visual no console e vencimento opcional).
+
+Depende de: `voice-conversation-core`, `versoes-fedora-android` (a ativação por voz é o caminho natural do comando, mas a lista também funciona por texto e pelo botão).
+
 ## Trabalho futuro identificado na verificação de `rvc-provider-local` (2026-12-08)
 
 > Lacunas encontradas ao verificar a change no Fedora. Nenhuma delas foi corrigida — cada uma SHALL virar uma change OpenSpec própria, com proposal, specs, design e tasks, e só será implementada após aprovação.
@@ -80,4 +87,4 @@ O `VoiceConverter` do Applio lê `rvc/configs/48000.json` por caminho relativo a
 
 ## Fora do MVP (não planejar como change agora)
 
-Autenticação, banco de dados, memória de longo prazo, aplicativo mobile, automação residencial, integrações com calendários ou e-mails e hospedagem de produção.
+Autenticação, banco de dados, memória de longo prazo, automação residencial, integrações com calendários ou e-mails e hospedagem de produção. (O aplicativo mobile entrou pela change 9, `versoes-fedora-android`; a lista local de tarefas da change 10 é um arquivo local, não um banco de dados — calendário externo e automação residencial seguem fora, por decisão de Wesley em 2026-12-17.)
