@@ -55,11 +55,11 @@ def synthesize_speech(
         communicate.save_sync(tmp_path)
         with open(tmp_path, "rb") as audio_file:
             audio_bytes = audio_file.read()
-    except Exception as exc:
+    except Exception:
         raise ProviderError(
-            f"O provedor de síntese de fala falhou: {exc}",
+            "O provedor de síntese de fala falhou. Tente novamente.",
             provider="edge-tts",
-        ) from exc
+        ) from None
     finally:
         if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)

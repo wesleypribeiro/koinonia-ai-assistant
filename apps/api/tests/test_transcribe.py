@@ -96,3 +96,31 @@ def test_transcribe_endpoint_returns_503_when_provider_fails(monkeypatch) -> Non
         "/transcribe", files={"file": ("gravacao.wav", b"FAKE-AUDIO", "audio/wav")}
     )
     assert response.status_code == 503
+
+
+def test_empty_transcript_is_not_a_provider_outage() -> None:
+    with pytest.raises(ValueError, match="Não reconheci fala"):
+        transcribe_audio(audio_bytes=b"fake", filename="a.wav", client=_FakeAudioClient(" "))
+
+
+@pytest.mark.parametrize("status,detail", [(401, "autorização"), (429, "Limite"), (503, "indisponível"), (400, "recusado")])
+def test_transcription_does_not_leak_error(status, detail, caplog) -> None:
+    from unittest.mock import Mock
+
+    failure = RuntimeError("dado-privado-do-provedor")
+    failure.status_code = status
+    fake = Mock()
+    fake.audio.transcriptions.create.side_effect = failure
+    with pytest.raises((ProviderError, ValueError), match=detail) as error:
+        transcribe_audio(audio_bytes=b"fake", filename="a.wav", client=fake)
+    assert "dado-privado" not in str(error.value) + caplog.text
+
+
+def test_transcription_uses_bounded_sdk_retries(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    client = Mock()
+    client.with_options.return_value = _FakeAudioClient()
+    monkeypatch.setattr("app.services.transcription._get_openai_client", lambda: client)
+    transcribe_audio(audio_bytes=b"fake", filename="a.wav")
+    client.with_options.assert_called_once_with(max_retries=1, timeout=20.0)

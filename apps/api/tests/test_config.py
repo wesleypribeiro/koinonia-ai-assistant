@@ -6,11 +6,10 @@ controlado, sem contaminar o processo do Pytest.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 API_ROOT = Path(__file__).resolve().parent.parent
 
@@ -96,19 +95,16 @@ def test_non_numeric_segment_seconds_fails_explicitly() -> None:
     assert "RVC_SEGMENT_SECONDS" in result.stderr
 
 
-def test_dotenv_file_supplies_missing_app_env() -> None:
-    """O ``.env`` de apps/api é lido: sem ele, o backend documentado
-    no README só subia com as variáveis passadas inline no comando
-    (falha vista no Fedora em 2026-12-08)."""
-    dotenv_path = API_ROOT / ".env"
-    if dotenv_path.exists():
-        pytest.skip("já existe um .env real em apps/api")
-    env = {key: value for key, value in os.environ.items() if key != "APP_ENV"}
-    dotenv_path.write_text("APP_ENV=test\n", encoding="utf-8")
-    try:
-        result = _run_import_with_env(env)
-    finally:
-        dotenv_path.unlink(missing_ok=True)
+def test_dotenv_file_supplies_missing_app_env(tmp_path: Path) -> None:
+    """Exercita o carregamento real sem ler nem trocar o .env pessoal."""
+    shutil.copytree(API_ROOT / "app", tmp_path / "app", ignore=shutil.ignore_patterns("__pycache__"))
+    (tmp_path / ".env").write_text("APP_ENV=test\n", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"APP_ENV", "PYTHON_DOTENV_DISABLED", "PYTHONPATH"}}
+    result = subprocess.run(
+        [sys.executable, "-c", "from app.config import settings"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+    )
     assert result.returncode == 0, result.stderr
 
 

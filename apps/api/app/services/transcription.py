@@ -6,6 +6,7 @@ A interface é abstraída — o provedor pode ser trocado sem mudar o
 frontend. O ``client`` é injetável para que os testes usem um falso.
 """
 
+import logging
 import os
 from typing import Any
 
@@ -42,7 +43,9 @@ def transcribe_audio(
 ) -> str:
     """Transcreve o áudio para texto em português brasileiro."""
     validate_audio(filename=filename, audio_bytes=audio_bytes)
-    client = client if client is not None else _get_openai_client()
+    if client is None:
+        # O SDK trata falhas transitórias. Nunca repetir a conversa inteira.
+        client = _get_openai_client().with_options(max_retries=1, timeout=20.0)
     try:
         response = client.audio.transcriptions.create(
             model=settings.openai_transcribe_model,
@@ -50,14 +53,21 @@ def transcribe_audio(
             language="pt",
         )
     except Exception as exc:
-        raise ProviderError(
-            f"O provedor de transcrição falhou: {exc}",
-            provider="whisper",
-        ) from exc
+        status = getattr(exc, "status_code", None)
+        if status in (401, 403):
+            reason = "A autorização da transcrição falhou. Verifique a configuração do backend."
+        elif status == 429:
+            reason = "Limite de transcrição atingido. Aguarde e tente novamente."
+        elif status in (400, 413, 415, 422):
+            raise ValueError("Áudio recusado. Grave o pedido novamente.") from None
+        else:
+            reason = "Serviço de transcrição indisponível. Tente novamente."
+        logging.getLogger(__name__).warning(
+            "Falha de transcrição: tipo=%s status=%s",
+            type(exc).__name__, status if isinstance(status, int) else "sem resposta",
+        )
+        raise ProviderError(reason, provider="whisper") from None
     text = (response.text or "").strip()
     if not text:
-        raise ProviderError(
-            "O provedor de transcrição retornou texto vazio.",
-            provider="whisper",
-        )
+        raise ValueError("Não reconheci fala. Aproxime-se do microfone e repita o pedido.")
     return text

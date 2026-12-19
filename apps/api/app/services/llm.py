@@ -114,11 +114,11 @@ def _create_completion(
         kwargs["tool_choice"] = "auto"
     try:
         return client.chat.completions.create(**kwargs)
-    except Exception as exc:
+    except Exception:
         raise ProviderError(
-            f"O provedor de linguagem falhou: {exc}",
+            "O provedor de linguagem falhou. Tente novamente.",
             provider="openai",
-        ) from exc
+        ) from None
 
 
 def generate_reply(

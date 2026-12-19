@@ -75,8 +75,9 @@ def test_generate_reply_raises_provider_error_when_llm_fails() -> None:
             raise RuntimeError("boom")
 
     fake = SimpleNamespace(chat=SimpleNamespace(completions=_FailingCompletions()))
-    with pytest.raises(ProviderError, match="provedor de linguagem"):
+    with pytest.raises(ProviderError, match="provedor de linguagem") as failure:
         generate_reply(history=[], message="Oi", client=fake)
+    assert "boom" not in str(failure.value)
 
 
 def test_chat_endpoint_returns_reply(monkeypatch) -> None:

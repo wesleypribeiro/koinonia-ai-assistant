@@ -63,8 +63,9 @@ def test_synthesize_speech_raises_provider_error_when_tts_fails(monkeypatch) -> 
             raise RuntimeError("boom")
 
     monkeypatch.setattr("app.services.speech.edge_tts.Communicate", _FailingCommunicate)
-    with pytest.raises(ProviderError, match="síntese de fala"):
+    with pytest.raises(ProviderError, match="síntese de fala") as failure:
         synthesize_speech(text="Olá")
+    assert "boom" not in str(failure.value)
 
 
 def test_synthesize_endpoint_returns_audio(monkeypatch) -> None:
