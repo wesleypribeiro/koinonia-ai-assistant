@@ -177,9 +177,11 @@ export default function WakeWordListener({
     let lastVoice = start;
     let consecutive = 0;
     let heardSpeech = false;
-    const interval = window.setInterval(() => {
-      const now = performance.now();
-      if ((getAudioLevel?.() ?? 0) > VOICE_LEVEL) {
+    let ended = false;
+    let audioTime = start;
+    const check = (now: number, level: number) => {
+      if (ended) return;
+      if (level > VOICE_LEVEL) {
         consecutive++;
         if (consecutive >= 2) heardSpeech = true;
         lastVoice = now;
@@ -193,13 +195,30 @@ export default function WakeWordListener({
           : now - start < silenceTimeoutMs
       )
         return;
-      window.clearInterval(interval);
+      ended = true;
       setActivated(false);
       if (heardSpeech && speechEndRef.current) speechEndRef.current();
       else onActivationTimeoutRef.current();
+    };
+    const unsubscribe = engine?.onLevel?.((level) => {
+      audioTime += VOICE_CHECK_MS;
+      check(audioTime, level);
+    });
+    const interval = window.setInterval(() => {
+      const now = performance.now();
+      if (!unsubscribe) check(now, getAudioLevel?.() ?? 0);
+      else if (
+        now - start >= MAX_RECORDING_MS ||
+        (!heardSpeech && now - start >= silenceTimeoutMs)
+      )
+        check(now, 0);
     }, VOICE_CHECK_MS);
-    return () => window.clearInterval(interval);
-  }, [state, conversationStatus, getAudioLevel, silenceTimeoutMs]);
+    return () => {
+      ended = true;
+      unsubscribe?.();
+      window.clearInterval(interval);
+    };
+  }, [state, conversationStatus, getAudioLevel, silenceTimeoutMs, engine]);
 
   if (engine === null) {
     return null;

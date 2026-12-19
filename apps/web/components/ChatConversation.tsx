@@ -279,7 +279,7 @@ export default function ChatConversation({
     }
   }
 
-  async function startRecording(): Promise<void> {
+  async function startRecording(activated = false): Promise<void> {
     if (busy || typeof MediaRecorder === "undefined") {
       setError("A gravação de áudio não é suportada neste navegador.");
       return;
@@ -290,7 +290,11 @@ export default function ChatConversation({
     setLatency(null);
     try {
       const generation = ++captureGeneration.current;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream =
+        activated && wakeWord?.cloneStream
+          ? wakeWord.cloneStream()
+          : await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!stream) throw new Error("Escuta interrompida.");
       if (generation !== captureGeneration.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -412,7 +416,7 @@ export default function ChatConversation({
       <WakeWordListener
         engine={wakeWord}
         conversationStatus={status}
-        onWakeWord={() => void startRecording()}
+        onWakeWord={() => void startRecording(true)}
         onActivationTimeout={cancelRecording}
         onSpeechEnd={stopRecording}
         getAudioLevel={getLevel}

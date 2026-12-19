@@ -662,6 +662,28 @@ describe("ChatConversation com ativação por voz", () => {
     await screen.findByText(expectedReply);
   }
 
+  it("grava só a cópia após ativar, sem reabrir o microfone em segundo plano", async () => {
+    const control = createFakeEngine();
+    const stop = vi.fn();
+    const copy = { getTracks: () => [{ stop }] } as unknown as MediaStream;
+    control.engine.cloneStream = vi.fn(() => copy);
+    render(<ChatConversation wakeWordEngine={control.engine} />);
+    await enableListening();
+    expect(control.engine.cloneStream).not.toHaveBeenCalled();
+    act(() => control.emit());
+    expect(MockMediaRecorder.instances[0].stream).toBe(copy);
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Desligar a escuta por voz" }),
+    );
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/transcribe")),
+    ).toBe(false);
+  });
+
   it("ativação por voz inicia o mesmo fluxo da gravação por botão", async () => {
     const control = createFakeEngine();
     render(<ChatConversation wakeWordEngine={control.engine} />);

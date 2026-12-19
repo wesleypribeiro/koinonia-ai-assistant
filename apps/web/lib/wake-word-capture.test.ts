@@ -32,7 +32,12 @@ class FakeAudioContext {
 describe("createMicrophoneCapture", () => {
   it("pede o microfone a 16 kHz mono e entrega os quadros", async () => {
     const tracks = [new FakeTrack()];
-    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => tracks });
+    const copy = { getTracks: () => [new FakeTrack()] };
+    const getUserMedia = vi.fn().mockResolvedValue({
+      active: true,
+      clone: () => copy,
+      getTracks: () => tracks,
+    });
     const context = new FakeAudioContext();
     const AudioWorkletNodeStub = vi.fn(function () {
       return context.node;
@@ -60,6 +65,10 @@ describe("createMicrophoneCapture", () => {
     const frame = new Float32Array([0.1, 0.2]);
     context.node.port.onmessage?.({ data: frame } as MessageEvent);
     expect(received).toEqual([frame]);
+    expect(capture.cloneStream?.()).toBe(copy);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    capture.stop();
+    expect(capture.cloneStream?.()).toBeUndefined();
     vi.unstubAllGlobals();
   });
 

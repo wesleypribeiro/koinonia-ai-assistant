@@ -17,6 +17,7 @@ export type AudioCaptureCallback = (
 export type MicrophoneCapture = {
   /** Abre o microfone e passa a entregar quadros de áudio. */
   start(onAudio: AudioCaptureCallback): Promise<void>;
+  cloneStream?(): MediaStream | undefined;
   /** Fecha o microfone e libera o `AudioContext`. */
   stop(): void;
 };
@@ -45,6 +46,9 @@ export function createMicrophoneCapture(
   let stopped = false;
 
   return {
+    cloneStream() {
+      return stream?.active ? stream.clone() : undefined;
+    },
     async start(onAudio) {
       stopped = false;
       stream = await getUserMedia({

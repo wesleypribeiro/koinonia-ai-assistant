@@ -19,3 +19,5 @@ O RMS pode confundir ruído e voz. A suspensão da WebView pode impedir a detec�
 ## Teste de bloqueio de tela
 
 Com o serviço e o microfone ativos em Dozing, o servidor terminou a síntese com HTTP 200, mas o WebView oculto não processou a resposta por mais de 45 s. O Wry chama WebView.onPause na pausa da Activity. Preservar o ciclo de vida do Tauri e retomar somente a WebView da Lili quando o serviço autorizado estiver ativo. Não alterar fontes geradas, política de bateria ou tela de bloqueio. Conferir no aparelho se o Android também suspende a renderização por outros meios.
+
+No S24 bloqueado houve detecção, mas o segundo getUserMedia permaneceu pendente antes da gravação. A sondagem de 100 ms executou cerca de uma vez por segundo. Clonar a trilha da sessão autorizada só após a detecção. Calcular RMS em janelas de 100 ms do AudioWorklet, sem armazenar os quadros nem depender do temporizador do WebView. Preservar o timer para motores sem medição e como limite de segurança se cessarem os quadros.

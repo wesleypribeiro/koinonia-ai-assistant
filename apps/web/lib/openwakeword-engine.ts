@@ -46,6 +46,7 @@ import {
 import {
   createMicrophoneCapture,
   type MicrophoneCapture,
+  type AudioCaptureCallback,
 } from "./wake-word-capture";
 
 /** Tensor mínimo que o pipeline precisa: forma e dados float32. */
@@ -283,6 +284,8 @@ export class OpenWakeWordEngine implements WakeWordEngine {
     this.capture = this.deps.createCapture();
     try {
       await this.capture.start((samples, sampleRate) => {
+        if (generation !== this.generation) return;
+        this.measure?.(samples, sampleRate);
         this.onAudio(samples, sampleRate);
       });
     } catch (err) {
@@ -311,12 +314,37 @@ export class OpenWakeWordEngine implements WakeWordEngine {
     if (!this.listening && this.capture === null) {
       return;
     }
+    this.measure = undefined;
     this.capture?.stop();
     this.capture = null;
     this.accumulator.clear();
     this.listening = false;
     this.paused = false;
     log("escuta desligada");
+  }
+
+  cloneStream() {
+    return this.capture?.cloneStream?.();
+  }
+
+  private measure?: AudioCaptureCallback;
+
+  onLevel(listener: (level: number) => void) {
+    let energy = 0,
+      count = 0;
+    const measure: AudioCaptureCallback = (samples, rate) => {
+      for (const sample of samples) {
+        energy += sample * sample;
+        if (++count >= rate / 10) {
+          listener(Math.sqrt(energy / count));
+          energy = count = 0;
+        }
+      }
+    };
+    this.measure = measure;
+    return () => {
+      if (this.measure === measure) this.measure = undefined;
+    };
   }
 
   setPaused(paused: boolean): void {

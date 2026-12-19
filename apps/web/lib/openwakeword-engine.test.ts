@@ -390,3 +390,24 @@ it("não pede microfone se desligado durante o carregamento", async () => {
   expect(fake.startSpy).not.toHaveBeenCalled();
   expect(engine.listening).toBe(false);
 });
+
+it("mede 100 ms de áudio por vez durante a pausa da inferência", async () => {
+  const { runtime } = createFakeRuntime();
+  const fake = createFakeCapture();
+  const engine = new OpenWakeWordEngine(
+    {},
+    { loadRuntime: async () => runtime, createCapture: () => fake.capture },
+  );
+  await engine.start();
+  engine.setPaused(true);
+  const level = vi.fn();
+  const off = engine.onLevel(level);
+  fake.emit(new Float32Array(1599).fill(0.25));
+  expect(level).not.toHaveBeenCalled();
+  fake.emit(new Float32Array([0.25]));
+  expect(level).toHaveBeenCalledWith(0.25);
+  off();
+  fake.emit(new Float32Array(1600));
+  expect(level).toHaveBeenCalledTimes(1);
+  await engine.stop();
+});

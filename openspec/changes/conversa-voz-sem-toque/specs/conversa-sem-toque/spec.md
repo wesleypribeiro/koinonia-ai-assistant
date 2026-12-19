@@ -54,3 +54,9 @@ A versão Android SHALL manter o processamento do WebView durante uma sessão de
 #### Scenario: Escuta desligada
 - **WHEN** o usuário sai da tela sem escuta ativa
 - **THEN** o WebView mantém a pausa normal do sistema
+
+#### Scenario: Ativação com o aplicativo oculto
+- **WHEN** o detector reconhece a palavra na sessão autorizada com tela bloqueada
+- **THEN** a gravação usa uma cópia da trilha já aberta, iniciada após a detecção, sem nova solicitação de microfone
+- **AND** as amostras locais orientam a detecção de silêncio mesmo quando os temporizadores da página ficam lentos
+- **AND** encerrar o pedido libera a cópia e mantém a trilha de detecção até desligar a escuta

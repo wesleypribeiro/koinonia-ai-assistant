@@ -91,6 +91,9 @@ export type WakeWordEngine = {
   start(): Promise<void>;
   /** Para a detecção e libera o microfone. */
   stop(): Promise<void>;
+  cloneStream?(): MediaStream | undefined;
+  /** Entrega o RMS a cada 100 ms de áudio, inclusive com a detecção pausada. */
+  onLevel?(listener: (level: number) => void): () => void;
   /** Pausa/retoma só a inferência, sem fechar o microfone. */
   setPaused(paused: boolean): void;
   /** Registra um ouvinte de detecção; devolve a função de cancelamento. */

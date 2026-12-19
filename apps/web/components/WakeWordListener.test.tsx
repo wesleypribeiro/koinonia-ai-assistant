@@ -399,3 +399,43 @@ it("encerra um pedido uma única vez após a pausa e sincroniza o shell", async 
     vi.unstubAllGlobals();
   }
 });
+
+it("encerra pela duração de áudio sem esperar timers de uma página oculta", async () => {
+  const control = createFakeEngine();
+  let tick: (level: number) => void = () => {};
+  const off = vi.fn(),
+    end = vi.fn();
+  control.engine.onLevel = (fn) => {
+    tick = fn;
+    return off;
+  };
+  const props = {
+    engine: control.engine,
+    onWakeWord: vi.fn(),
+    onActivationTimeout: vi.fn(),
+    onSpeechEnd: end,
+  };
+  const view = render(
+    <WakeWordListener {...props} conversationStatus="idle" />,
+  );
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ligar a escuta por voz" }),
+    ),
+  );
+  act(() => control.emit());
+  view.rerender(<WakeWordListener {...props} conversationStatus="listening" />);
+  act(() => {
+    tick(0.1);
+    tick(0.1);
+    for (let i = 0; i < 12; i++) tick(0);
+  });
+  expect(end).not.toHaveBeenCalled();
+  act(() => {
+    tick(0);
+    tick(0);
+  });
+  expect(end).toHaveBeenCalledTimes(1);
+  expect(off).toHaveBeenCalled();
+  view.unmount();
+});

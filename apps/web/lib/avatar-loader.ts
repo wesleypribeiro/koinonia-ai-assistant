@@ -78,9 +78,8 @@ export function loadAvatarModel(url: string): Promise<GLTF> {
       typeof window.createImageBitmap === "function"
     ) {
       const original = window.createImageBitmap;
-      (
-        window as unknown as { createImageBitmap?: unknown }
-      ).createImageBitmap = undefined;
+      (window as unknown as { createImageBitmap?: unknown }).createImageBitmap =
+        undefined;
       restoreImageBitmap = () => {
         window.createImageBitmap = original;
       };
