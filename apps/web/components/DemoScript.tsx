@@ -23,7 +23,7 @@ export default function DemoScript({
   return (
     <section
       aria-label="Sugestões para a demonstração"
-      className="w-full rounded-lg border border-cyan-400/25 bg-slate-900/60 px-4 py-3"
+      className="max-h-[20dvh] w-full shrink-0 overflow-y-auto rounded-lg border border-cyan-400/25 bg-slate-900/60 px-4 py-3"
     >
       <h2 className="mb-2 text-sm font-medium text-slate-400">
         Sugestões para a demonstração

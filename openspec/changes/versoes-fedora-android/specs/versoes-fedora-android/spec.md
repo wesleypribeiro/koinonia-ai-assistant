@@ -4,7 +4,7 @@
 
 Definir as duas versões instaláveis do aplicativo — Fedora (desktop) e Android (celular) — com a mesma conversa e o mesmo avatar da versão web, o endereço do backend configurável por versão e a versão web no navegador intacta.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Versão Fedora instalável, com bandeja
 

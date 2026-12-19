@@ -4,7 +4,7 @@
 
 A assistente mantém uma lista local de tarefas/lembretes, comandada por voz e texto pelo fluxo de conversa existente. A lista vive num arquivo local no computador do backend, fora do repositório público, sem conta externa, sem calendário e sem automação residencial.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Criar tarefa por comando
 

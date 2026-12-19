@@ -60,3 +60,9 @@ Nenhuma tarefa implementa a publicação na Play Store, o backend no celular, o 
 
 - Arquivar a change após a verificação 5.1–5.6 em aparelho real, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/` (novas specs `ativacao-por-voz` e `versoes-fedora-android`; deltas em `interface-jarvis`, `conversacao` e `seguranca-configuracao`).
 - Verificar o resultado arquivado antes de iniciar a próxima change.
+
+## Verificação de 19/12/2026
+
+- No S24, o APK debug ARM64 acessou o Fedora em `http://192.168.1.15:8000` por Wi-Fi. Wesley confirmou a resposta por voz sem tocar em Parar. A primeira consulta automática levou 4,887 s na transcrição, 2,793 s no chat e 49,799 s na síntese com carga concorrente. Faltam confirmar enquadramento no aparelho e estabilidade do endereço após reiniciar o roteador.
+- O serviço manteve o microfone ativo com tela bloqueada, mas Wesley não ouviu a resposta na primeira janela de 40 s. Medições em `conversa-voz-sem-toque/tasks.md`. Ao desligar, o serviço parou e o microfone foi liberado.
+- Os 20 testes Rust passaram com o Applio instalado. Os testes de resolução de Python usam candidatos temporários e não alteram o ambiente compartilhado.

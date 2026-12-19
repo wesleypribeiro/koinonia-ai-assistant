@@ -4,7 +4,7 @@
 
 Definir a ativação por voz da assistente: a palavra "Lili" detectada no dispositivo (on-device), os estados de escuta, a ativação do fluxo de conversa por voz existente e o desligamento total — sem gravação e sem envio de áudio antes da ativação, e sem mudar o backend.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Detecção da palavra "Lili" no dispositivo
 

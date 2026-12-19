@@ -54,3 +54,7 @@
 
 - Arquivar a change após a verificação 4.1 no navegador real, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/` (nova spec `avatar-lili`; deltas em `interface-jarvis`, `conversacao` e `seguranca-configuracao`).
 - Verificar o resultado arquivado antes de iniciar a próxima change.
+
+## Verificação parcial em 19/12/2026
+
+No Chromium do Fedora, ambos os braços foram encontrados e os valores de distância, fundo e mira foram 0,61, 1,36 e 1,55. Controle de boca por morph e sorriso base 1. Canvas presente no modo Reels. A avaliação estética final permanece com Wesley.

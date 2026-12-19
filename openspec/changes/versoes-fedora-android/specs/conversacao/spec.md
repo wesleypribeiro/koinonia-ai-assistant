@@ -6,6 +6,11 @@
 
 O sistema SHALL manter a conversa por texto com resposta do LLM como hoje. A conversa SHALL poder começar também pela ativação por voz (spec `ativacao-por-voz`): ao detectar "Lili", o pedido falado segue o fluxo de voz atual (transcrever → responder → sintetizar), com o texto da resposta revelado conforme o áudio toca, como no fluxo por botão. O áudio anterior à ativação SHALL NOT ser enviado ao backend.
 
+#### Scenario: Usuário envia mensagem de texto e recebe resposta
+
+- **WHEN** o usuário envia uma mensagem de texto
+- **THEN** o sistema exibe a resposta gerada pelo LLM na conversa
+
 #### Scenario: Conversa começa pela palavra "Lili"
 
 - **WHEN** o usuário diz "Lili, ..." e a assistente responde
@@ -19,6 +24,16 @@ O sistema SHALL manter a conversa por texto com resposta do LLM como hoje. A con
 ### Requirement: Histórico da conversa durante a sessão
 
 O sistema SHALL manter o histórico da conversa durante a sessão, em memória no frontend, como hoje. O histórico SHALL continuar só na sessão de cada aparelho — a conversa iniciada por ativação por voz no celular SHALL NOT aparecer no Fedora, e vice-versa. Fechar ou recarregar a página SHALL apagar o histórico, como hoje.
+
+#### Scenario: Histórico é limpo ao encerrar a sessão
+
+- **WHEN** a página é recarregada ou a sessão é encerrada
+- **THEN** o histórico da conversa não está mais disponível
+
+#### Scenario: Resposta usa o contexto da conversa
+
+- **WHEN** o usuário envia uma segunda mensagem referindo-se a algo dito antes na mesma sessão
+- **THEN** a resposta do LLM leva em conta o histórico da sessão
 
 #### Scenario: Histórico só na sessão do aparelho
 

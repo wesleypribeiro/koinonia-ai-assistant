@@ -31,3 +31,7 @@
 - [x] 4.1 `README.md` (comandos da lista, onde o arquivo fica, variáveis novas), `ARCHITECTURE.md` (módulos de tarefas e ferramentas, laço de tool calling) e `openspec/project.md` atualizados; ROADMAP com o item da change e a nota de que automação residencial e calendário externo continuam fora.
 - [ ] 4.2 **Verificação no Fedora (Wesley):** por voz e por texto — criar sem vencimento, criar com "amanhã às 14h", ler as tarefas do dia, concluir por título, apagar com confirmação, título ambíguo; reiniciar o backend e conferir que a lista continua; painel atualizando após cada comando. Registrar o que foi visto, sem inventar valores.
 - [ ] 4.3 Só depois da verificação: arquivar a change e promover as specs (`lista-tarefas` nova; delta em `conversacao`).
+
+## Verificação parcial em 19/12/2026
+
+No Fedora, com o cliente configurado e armazenamento temporário, o LLM criou uma tarefa sem prazo e outra para amanhã às 14h no fuso local, listou, concluiu por título e aguardou confirmação para excluir. Cada turno reabriu o JSON. A consulta por voz no S24 retornou resposta e atualizou a lista. Falta a sequência completa por voz e a validação do painel pelo usuário.

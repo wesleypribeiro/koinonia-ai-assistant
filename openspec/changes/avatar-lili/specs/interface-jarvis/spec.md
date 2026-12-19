@@ -30,12 +30,12 @@ O sistema SHALL exibir como elemento central o avatar da Lili (spec `avatar-lili
 - **WHEN** a assistente fala a resposta com o modelo disponível
 - **THEN** a boca do avatar se move seguindo o volume do áudio reproduzido
 
-#### Scenario: Esfera pulsa com a voz do microfone (fallback)
+#### Scenario: Esfera pulsa com a voz do microfone
 
 - **WHEN** o modelo do avatar não está disponível e o usuário grava áudio pelo microfone
 - **THEN** a esfera pulsa seguindo o volume da voz captada
 
-#### Scenario: Esfera pulsa com a voz da assistente (fallback)
+#### Scenario: Esfera pulsa com a voz da assistente
 
 - **WHEN** o modelo do avatar não está disponível e a assistente fala a resposta
 - **THEN** a esfera pulsa seguindo o volume do áudio reproduzido

@@ -53,3 +53,7 @@
 
 - Arquivar a change após a verificação 2.1 no navegador real, movendo-a para `openspec/changes/archive/` e promovendo as especificações para `openspec/specs/`.
 - Verificar o resultado arquivado antes de iniciar a próxima change.
+
+## Verificação parcial em 19/12/2026
+
+No Chromium do Fedora, o modo entrou em tela cheia com largura 506 px para altura 900 px. Esc preservou a gravação e a saída restaurou o rodapé. Corrigido corte do formulário pelo painel de sugestões. Verificado em 360×680, 360×780, 390×844 e 1280×800. A sugestão exibiu três pontos. O teste com o backend real recebeu 200 para chat e síntese, mas excedeu 150 s até o repouso sob carga simultânea. A verificação final com microfone de Wesley continua aberta.

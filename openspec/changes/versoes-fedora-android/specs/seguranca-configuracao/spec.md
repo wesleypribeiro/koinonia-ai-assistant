@@ -31,6 +31,11 @@ A detecção da palavra SHALL rodar no dispositivo (on-device), sem enviar áudi
 
 O sistema SHALL manter as chaves de API exclusivamente no backend. Nenhum segredo SHALL ir para o aplicativo empacotado (Fedora ou Android) nem para o frontend web. O endereço do backend (`NEXT_PUBLIC_API_URL`) SHALL ser tratado como configuração pública, não como segredo — ele pode ser editado no app, sem recompilar. O motor de wake word é o openWakeWord, que não exige chave de licença — nenhuma chave de licença de motor SHALL ser embutida no aplicativo (o Porcupine, que exigiria uma `AccessKey` visível no pacote, está fora por decisão aprovada em 2026-12-10).
 
+#### Scenario: Auditoria de segredos no frontend
+
+- **WHEN** é feita uma busca por chaves de API no código do frontend
+- **THEN** nenhuma chave real ou variável de segredo é encontrada no frontend
+
 #### Scenario: Aplicativo sem segredos
 
 - **WHEN** o pacote do aplicativo (APK, `.rpm`) é inspecionado

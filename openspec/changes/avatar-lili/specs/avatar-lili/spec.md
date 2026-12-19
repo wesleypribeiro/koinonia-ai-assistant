@@ -4,7 +4,7 @@
 
 Definir o avatar 3D da Lili como a cara do assistente: o centro visual da interface, com movimento idle e boca sincronizada com o áudio reproduzido, fornecido por arquivo local nunca versionado, com fallback para a esfera JARVIS — e a persona exibida "Lili AI", sem mudar o projeto, os endpoints ou o pipeline de voz.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Avatar 3D da Lili como centro visual
 

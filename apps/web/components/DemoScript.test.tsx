@@ -6,6 +6,9 @@ import { DEMO_SUGGESTIONS } from "@/lib/demo-script";
 describe("DemoScript", () => {
   it("exibe as 5 sugestões de demonstração", () => {
     render(<DemoScript onSelect={vi.fn()} />);
+    expect(
+      screen.getByRole("region", { name: "Sugestões para a demonstração" }),
+    ).toHaveClass("max-h-[20dvh]", "overflow-y-auto");
     for (const suggestion of DEMO_SUGGESTIONS) {
       expect(
         screen.getByRole("button", { name: suggestion }),

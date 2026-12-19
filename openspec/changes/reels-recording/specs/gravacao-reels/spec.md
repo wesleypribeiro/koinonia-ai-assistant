@@ -4,7 +4,7 @@
 
 Definir o modo de gravação do console JARVIS para o Reels da Koinonia Dev: um estado dedicado da interface que esconde os elementos técnicos, enquadra o console em vídeo vertical 9:16 e guia a demonstração com falas fixas, combinando com o modo tela cheia — sem gravar vídeo no navegador, para que a tela fique pronta para captura externa.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Modo de gravação esconde os elementos técnicos
 

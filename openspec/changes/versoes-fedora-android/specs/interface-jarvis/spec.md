@@ -30,6 +30,16 @@ O sistema SHALL apresentar a conversa num console escuro fixo (fundo azul-noite 
 
 O sistema SHALL manter o console acessível: contraste ≥ 4,5:1, alvos de toque ≥ 44×44 px, foco visível, rótulos em todos os controles e estado anunciado por texto (`role="status"`), nunca só por animação ou cor. O botão de ligar/desligar a escuta SHALL ter rótulo ("Ligar escuta" / "Desligar escuta") e alvo de toque adequado. O indicador de escuta SHALL ser texto, não só cor ou animação. Com `prefers-reduced-motion`, a escuta SHALL funcionar igual — o indicador é texto e não depende de animação.
 
+#### Scenario: Estado da conversa sem depender só da cor
+
+- **WHEN** a assistente está ouvindo, processando ou falando
+- **THEN** o estado é informado por texto além da animação e da cor da esfera
+
+#### Scenario: Navegação por teclado
+
+- **WHEN** o usuário navega pela interface só com o teclado
+- **THEN** todos os controles são alcançáveis e o foco é visível
+
 #### Scenario: Botão de escuta acessível
 
 - **WHEN** o usuário navega pelo console com o teclado ou com o leitor de tela
