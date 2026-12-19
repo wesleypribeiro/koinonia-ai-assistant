@@ -9,14 +9,14 @@
  * 2. `embedding_model.onnx`: janela de 76 quadros mel → embedding de
  *    96 dimensões (reimplementação do `speech_embedding` do Google);
  * 3. `<palavra>.onnx` (aqui, `lili.onnx`): últimos 16 embeddings →
- *    pontuação de 0 a 1; acima do limiar, a palavra foi detectada.
+ *    pontuação de 0 a 1, confirmada após quatro resultados consecutivos.
  *
  * As formas foram validadas nesta VM com os extratores reais
  * (v0.5.1): 1280 amostras → 5 quadros mel; o embedding devolve 96
  * valores. O primeiro embedding só existe com 76 quadros mel
  * acumulados (~1,3 s de áudio) e a primeira pontuação, com 16
  * embeddings (~1,3 s depois); as 5 primeiras pontuações são zeradas,
- * como no Python. A detecção só começa, portanto, ~2,6 s depois de
+ * como no Python. A detecção só começa, portanto, ~3,1 s depois de
  * ligar a escuta — comportamento do modelo, não defeito.
  *
  * Sem o `lili.onnx` (o treino é pré-requisito do Wesley, tarefa 0.2
@@ -93,6 +93,7 @@ const EMBEDDING_DIM = 96;
 const CLASSIFIER_FRAMES = 16;
 const FEATURE_BUFFER_MAX_LEN = 120;
 const WARMUP_FRAMES = 5;
+const CONFIRMATION_FRAMES = 4;
 
 /**
  * Pipeline de 3 estágios sobre amostras int16. Não conhece microfone
@@ -103,6 +104,7 @@ export class OpenWakeWordPipeline {
   private readonly melBuffer: Float32Array[] = [];
   private readonly featureBuffer: Float32Array[] = [];
   private scoredFrames = 0;
+  private consecutiveHits = 0;
 
   constructor(
     private readonly melSession: OnnxSessionLike,
@@ -160,9 +162,11 @@ export class OpenWakeWordPipeline {
     return score;
   }
 
-  /** Pontuação cruza o limiar? (o limiar vive aqui para o teste unitário). */
+  /** Cada janela nova começa sem confirmação. Picos isolados não ativam. */
   isDetection(score: number): boolean {
-    return score >= this.threshold;
+    this.consecutiveHits =
+      score >= this.threshold ? this.consecutiveHits + 1 : 0;
+    return this.consecutiveHits === CONFIRMATION_FRAMES;
   }
 
   private async runMelspec(samples: Int16Array): Promise<Float32Array> {

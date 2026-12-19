@@ -26,7 +26,7 @@ export const WAKE_WORD_CHUNK_SAMPLES = 1280;
 export const DEFAULT_WAKE_WORD = "Lili";
 
 /** Limiar inicial de detecção (0 a 1); a ajustar no teste com a voz real. */
-export const DEFAULT_WAKE_WORD_THRESHOLD = 0.5;
+export const DEFAULT_WAKE_WORD_THRESHOLD = 0.9;
 
 /** Caminho base dos modelos `.onnx`, servidos como arquivos locais. */
 export const DEFAULT_WAKE_WORD_MODEL_BASE_URL = "/wake-word";
@@ -50,7 +50,7 @@ export type WakeWordDetection = {
 export type WakeWordEngineOptions = {
   /** Palavra de ativação (padrão: "Lili"). */
   wakeWord?: string;
-  /** Limiar de detecção, de 0 a 1 (padrão: 0.5). */
+  /** Limiar de detecção, de 0 a 1 (padrão: 0.9). */
   threshold?: number;
   /**
    * Caminho base dos modelos `.onnx` (padrão: "/wake-word", servido de

@@ -15,6 +15,12 @@ O sistema SHALL detectar a palavra "Lili" no dispositivo (on-device), com o micr
 - **WHEN** a escuta está ligada, o app está aberto e o usuário diz "Lili, ..."
 - **THEN** a assistente ativa e começa a captar o pedido, sem que nenhum áudio anterior à palavra tenha sido enviado
 
+#### Scenario: Rejeição de pontuações isoladas
+
+- **WHEN** a palavra ainda não foi confirmada por quatro pontuações consecutivas de 80 ms no limiar configurado ou acima dele (padrão 0,90)
+- **THEN** a escuta permanece local, sem iniciar o gravador nem enviar áudio
+- **AND** uma pontuação abaixo do limiar, uma pausa ou o desligamento zera a sequência
+
 #### Scenario: Nenhum áudio sai do aparelho antes da ativação
 
 - **WHEN** a escuta está ligada e ninguém disse a palavra

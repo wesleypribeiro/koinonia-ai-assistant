@@ -213,7 +213,7 @@ Se aparecer outro erro de nome parecido depois, é a mesma causa
 2. Abrir o app, ligar a escuta e dizer "Lili, ..." — no console tem
    que aparecer `[WakeWord] "Lili" detectada`.
 3. Testar falsos positivos (TV ligada, outras pessoas falando,
-   teclado) e ajustar o limiar inicial (padrão `0.5`, em
+   teclado) e ajustar o limiar de confirmação (quatro pontuações consecutivas de pelo menos `0.9` por padrão, em
    `lib/wake-word.ts`) com a voz do Wesley e o ruído da casa, na
    verificação 5.1 da change.
 4. Se os falsos positivos forem altos demais, o fallback é retreinar

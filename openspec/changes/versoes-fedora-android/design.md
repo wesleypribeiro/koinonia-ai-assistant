@@ -207,3 +207,7 @@ O que muda no frontend: o módulo de wake word, o componente de escuta e estados
 - O modelo da palavra é um arquivo local, nunca versionado.
 - No Android, o serviço em primeiro plano mostra uma notificação persistente — o sistema avisa que o microfone está em uso.
 - Nenhum segredo no aplicativo (decisão 8); o backend continua sendo o único lugar com chaves de API.
+
+### Correção da ativação indevida no Galaxy S24 em 19/12/2026
+
+Wesley confirmou uma detecção indevida com pontuação 0,71 após 67 s de espera. O pedido chegou à transcrição. Manter “Lili” e a extração atual. Exigir quatro pontuações consecutivas de pelo menos 0,90 antes de iniciar a captura do pedido. O atraso mínimo adicional é de 240 ms a partir da primeira pontuação qualificada. A sequência pertence à janela de detecção e é descartada ao pausar. Não salvar áudio. Verificar o custo em chamadas perdidas no S24. Um pico de 0,71 isolado deixa de ser suficiente, mas o log antigo não permite reconstruir as pontuações seguintes.

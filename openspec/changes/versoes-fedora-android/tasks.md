@@ -72,3 +72,21 @@ Nenhuma tarefa implementa a publicação na Play Store, o backend no celular, o 
 - **Retomada da escuta.** Após a resposta com a tela bloqueada, o WebView registrou três reativações em 140, 143 e 156 ms após retornar à espera. Nenhuma nova transcrição na janela observada. Cancelada a escuta, o serviço parou e a captura terminou com 1 min 26,768 s de duração. O teste de regressão reproduziu o uso do contexto antigo. Descartar a janela e ignorar inferências pendentes ao pausar resolveu o teste. Os modelos continuam carregados. Retomada confirmada no teste abaixo.
 - **6.1 em 19/12/2026.** TypeScript, ESLint, Prettier, git diff --check, 268 testes Vitest, 161 Pytest e 20 Rust passaram. Builds web normal e estático concluídos. Next avisou sobre themeColor nos metadados. Gerados de novo no Fedora o RPM debug (87,89 MiB, integridade conferida), AppImage debug (187,06 MiB) e APK debug ARM64 instalado por Wi-Fi. Nenhum pacote entra no Git. O lint e a formatação deixam de processar as cópias geradas do ONNX Runtime.
 - **5.3 validada no S24 em 19/12.** No APK final, o canvas de 240 px ficou centralizado com 60 px de cada lado em tela de 360 px. O histórico exibiu duas mensagens. Pelo Wi-Fi, a única detecção (0,97 no limiar 0,5) ocorreu às 01h28min42s. Foram 1,957 s na transcrição, 1,686 s no chat e 19,496 s na síntese local (HTTP 200). O fluxo voltou à espera às 01h29min12s. Wesley identificou o indicador “Ouvindo por Lili…”. Por mais de 60 s não houve nova ativação nem nova transcrição. A validação com a tela bloqueada foi feita antes do último ajuste da janela de detecção.
+- [ ] 5.7 Confirmar com Wesley a ativação no S24 após endurecer o critério, observar o retorno à espera e medir falsos disparos com sons ambientes. Não considerar a validação anterior uma prova de precisão.
+
+### Verificação local da detecção em 19/12/2026
+
+Às 01h30min19s, 67 s após a volta à espera, Wesley confirmou que não havia chamado a Lili. A pontuação foi 0,71 e houve transcrição, chat e síntese. O conteúdo não foi consultado. A escuta foi desligada. O teste anterior de 60 s não cobre esse falso disparo.
+
+Comparação offline no Fedora com ONNX Runtime em CPU, usando os modelos do app e as gravações do conjunto de desenvolvimento, sem rede. Áudio de 16 kHz, agrupado por categoria em ordem de nome, com dois clipes de contexto antes e um depois. Contagem por janela de 2 s deslocada em 800 ms para acomodar o detector. O segundo ensaio deslocou o áudio em mais 40 ms. Cada janela foi avaliada independentemente, sem simular pausa ou bloqueio de novas detecções. Não é um teste independente, nem uma estimativa de falsos alarmes por hora.
+
+| Critério | Positivas detectadas / 50 | Negativas marcadas / 390 |
+| --- | --- | --- |
+| 1 leitura a partir de 0,50 | 49 | 20 |
+| 4 leituras a partir de 0,90 | 47 | 4 |
+| 1 leitura a partir de 0,50, deslocamento de 40 ms | 49 | 22 |
+| 4 leituras a partir de 0,90, deslocamento de 40 ms | 46 | 3 |
+
+No primeiro alinhamento, as quatro negativas restantes eram da categoria fala. No segundo, duas eram de fala e uma de silêncio. Incluir 480 amostras anteriores em cada trecho de 1280, como no processador Python local, aumentou de 7 para 14 as janelas de silêncio marcadas e de 11 para 17 as de fala com a regra antiga. A extração do app foi mantida. O novo teste automatizado falhou antes da correção e passou depois dela. Passaram 269 testes web, TypeScript, ESLint e Prettier.
+
+O mesmo ensaio no Chromium do Fedora usou o OpenWakeWordPipeline do aplicativo e ONNX Runtime Web com WASM, exclusivamente com recursos locais, sem servidor de transcrição. No alinhamento inicial reproduziu 49 → 47 das 50 janelas positivas e 20 → 4 das 390 negativas. Silêncio 7 → 0 de 30, fala 11 → 4 de 60, TV 0 → 0 de 90, música 2 → 0 de 90, teclado 0 → 0 de 120. A comparação usa o mesmo conjunto do ensaio Python. RPM, AppImage e APK debug ARM64 gerados novamente. Integridade do RPM conferida e APK instalado por Wi-Fi às 13h54.

@@ -192,6 +192,23 @@ describe("OpenWakeWordPipeline", () => {
   });
 });
 
+it("exige quatro pontuações seguidas e descarta sequências interrompidas", () => {
+  const { sessions } = createFakeRuntime();
+  const pipeline = new OpenWakeWordPipeline(
+    sessions.mel,
+    sessions.embedding,
+    sessions.classifier,
+    FakeTensor,
+    0.9,
+  );
+  expect(
+    [0.71, 0.97, 0.97, 0.97, 0.89, 0.94, 0.96, 0.95, 0.9].map((score) =>
+      pipeline.isDetection(score),
+    ),
+  ).toEqual([false, false, false, false, false, false, false, false, true]);
+  expect(pipeline.freshWindow().isDetection(0.99)).toBe(false);
+});
+
 describe("OpenWakeWordEngine", () => {
   it("carrega os três modelos como arquivos locais e abre o microfone", async () => {
     const { runtime, createdUrls } = createFakeRuntime();
@@ -211,8 +228,8 @@ describe("OpenWakeWordEngine", () => {
     expect(fake.startSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("emite o evento de detecção quando a pontuação cruza o limiar", async () => {
-    const { runtime } = createFakeRuntime(0.9);
+  it("emite o evento de detecção após confirmar a sequência no limiar padrão", async () => {
+    const { runtime } = createFakeRuntime(0.97);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       { debounceMs: 60000 },
@@ -221,14 +238,14 @@ describe("OpenWakeWordEngine", () => {
     const detections: { score: number; threshold: number }[] = [];
     engine.onDetection((detection) => detections.push(detection));
     await engine.start();
-    // 37 trechos de 80 ms: 16 para o primeiro embedding, 16 para o
-    // contexto do classificador e 5 de aquecimento zeradas.
-    fake.emit(new Float32Array(1280 * 37).fill(0.1));
+    // 39 trechos de 80 ms: 16 para o primeiro embedding, mais 15 para completar
+    // o contexto, 5 de aquecimento e 4 para confirmar a palavra.
+    fake.emit(new Float32Array(1280 * 39).fill(0.1));
     await flush();
     await flush();
     expect(detections).toHaveLength(1);
-    expect(detections[0].score).toBeCloseTo(0.9);
-    expect(detections[0].threshold).toBe(0.5);
+    expect(detections[0].score).toBeCloseTo(0.97);
+    expect(detections[0].threshold).toBe(0.9);
   });
 
   it("não emite detecção quando a pontuação fica abaixo do limiar", async () => {
@@ -248,7 +265,7 @@ describe("OpenWakeWordEngine", () => {
   });
 
   it("respeita o debounce entre detecções", async () => {
-    const { runtime } = createFakeRuntime(0.9);
+    const { runtime } = createFakeRuntime(0.97);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       { debounceMs: 60000 },
@@ -264,7 +281,7 @@ describe("OpenWakeWordEngine", () => {
   });
 
   it("não processa áudio enquanto pausado e retoma depois", async () => {
-    const { runtime, sessions } = createFakeRuntime(0.9);
+    const { runtime, sessions } = createFakeRuntime(0.97);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       { debounceMs: 60000 },
@@ -300,7 +317,7 @@ describe("OpenWakeWordEngine", () => {
   });
 
   it("fica indisponível sem o modelo da palavra, sem levantar erro", async () => {
-    const { runtime, createdUrls } = createFakeRuntime(0.9, ["lili.onnx"]);
+    const { runtime, createdUrls } = createFakeRuntime(0.97, ["lili.onnx"]);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       {},
@@ -315,7 +332,7 @@ describe("OpenWakeWordEngine", () => {
   });
 
   it("fica indisponível sem o extrator de mel, sem levantar erro", async () => {
-    const { runtime } = createFakeRuntime(0.9, ["melspectrogram.onnx"]);
+    const { runtime } = createFakeRuntime(0.97, ["melspectrogram.onnx"]);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       {},
@@ -340,7 +357,7 @@ describe("OpenWakeWordEngine", () => {
   });
 
   it("reamostra o áudio quando o contexto não roda a 16 kHz", async () => {
-    const { runtime, sessions } = createFakeRuntime(0.9);
+    const { runtime, sessions } = createFakeRuntime(0.97);
     const fake = createFakeCapture();
     const engine = new OpenWakeWordEngine(
       { debounceMs: 60000 },
@@ -349,8 +366,8 @@ describe("OpenWakeWordEngine", () => {
     const detections: unknown[] = [];
     engine.onDetection((detection) => detections.push(detection));
     await engine.start();
-    // 48 kHz: 3x mais amostras para os mesmos 37 trechos de 80 ms.
-    fake.emit(new Float32Array(1280 * 37 * 3).fill(0.1), 48000);
+    // 48 kHz: 3x mais amostras para os mesmos 39 trechos de 80 ms.
+    fake.emit(new Float32Array(1280 * 39 * 3).fill(0.1), 48000);
     await flush();
     await flush();
     expect(sessions.classifier.runSpy).toHaveBeenCalled();
@@ -413,7 +430,7 @@ it("mede 100 ms de áudio por vez durante a pausa da inferência", async () => {
 });
 
 it("exige novo contexto após a pausa mesmo com uma inferência pendente", async () => {
-  const { runtime, sessions } = createFakeRuntime(0.9);
+  const { runtime, sessions } = createFakeRuntime(0.97);
   const fake = createFakeCapture();
   const engine = new OpenWakeWordEngine(
     { debounceMs: 0 },
