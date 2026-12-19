@@ -79,3 +79,13 @@ describe("getApiBaseUrl", () => {
     expect(getApiBaseUrl()).toBe("http://localhost:8000");
   });
 });
+
+it.each([
+  "ftp://example.org",
+  "http://usuario:senha@example.org",
+  "http://example.org/?token=teste",
+  "http://example.org/#teste",
+])("rejeita endereço impróprio %s", async (url) => {
+  const { setApiBaseUrl } = await import("./config");
+  expect(setApiBaseUrl(url)).toBe(false);
+});

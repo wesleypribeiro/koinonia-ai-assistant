@@ -7,6 +7,8 @@
          segundo plano e a tela bloqueada, notificação persistente e
          wake lock para a CPU não dormir. POST_NOTIFICATIONS é a
          permissão da notificação persistente (Android 13+). -->
+    <!-- O Wry solicita as duas permissões para RESOURCE_AUDIO_CAPTURE. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />

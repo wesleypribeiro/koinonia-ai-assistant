@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProviderStatus from "./ProviderStatus";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -123,4 +123,72 @@ describe("ProviderStatus", () => {
     rerender(<ProviderStatus refreshKey={1} />);
     expect(await screen.findByText("rvc-local")).toBeInTheDocument();
   });
+});
+
+describe("diagnóstico do Android", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+  it.each([
+    ["Android", true, "próprio celular"],
+    ["Android", false, "Não foi possível consultar"],
+    ["Linux", true, "Não foi possível consultar"],
+  ] as const)("identifica %s com Tauri %s", async (agent, nativo, texto) => {
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, { userAgent: { value: agent } }),
+    );
+    if (nativo) vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    );
+    render(<ProviderStatus />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(texto);
+  });
+  it("orienta a conferir a rede e repete a consulta ao destino salvo", async () => {
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, { userAgent: { value: "Android" } }),
+    );
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    localStorage.setItem("koinonia.apiUrl", "http://192.168.1.20:8000");
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(jsonResponse(HEALTH_AVAILABLE)),
+    );
+    render(<ProviderStatus />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("rede local");
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
+    expect(await screen.findByText("rvc-local")).toBeInTheDocument();
+    expect(fetch).toHaveBeenLastCalledWith("http://192.168.1.20:8000/health");
+  });
+});
+
+it("preserva o detalhe HTTP no Android", async () => {
+  try {
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, { userAgent: { value: "Android" } }),
+    );
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ detail: "Serviço em manutenção" }, 503),
+        ),
+    );
+    render(<ProviderStatus />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Serviço em manutenção",
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

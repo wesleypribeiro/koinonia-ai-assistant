@@ -117,6 +117,7 @@ export default function WakeWordListener({
     });
     return () => {
       cancelled = true;
+      void engine.stop();
     };
   }, [enabled, engine]);
 

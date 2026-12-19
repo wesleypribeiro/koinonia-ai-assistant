@@ -41,7 +41,38 @@ export type AppConfig = z.infer<typeof envSchema>;
  */
 export const API_URL_STORAGE_KEY = "koinonia.apiUrl";
 
-const apiUrlSchema = z.string().url();
+const apiUrlSchema = z
+  .string()
+  .url({ abort: true })
+  .refine((value) => {
+    const url = new URL(value);
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    );
+  });
+
+export function isValidBackendUrl(value: string): boolean {
+  return apiUrlSchema.safeParse(value.trim()).success;
+}
+
+export function backendNetworkError(): string {
+  const generic = "Não foi possível consultar o backend.";
+  if (
+    typeof window === "undefined" ||
+    !("__TAURI_INTERNALS__" in window) ||
+    !/Android/i.test(navigator.userAgent)
+  )
+    return generic;
+  const host = new URL(getApiBaseUrl()).hostname;
+  if (/^(localhost\.?|127(\.\d+){3}|\[::1\])$/i.test(host)) {
+    return "O endereço aponta para o próprio celular. Em “Configurar endereço do backend”, informe o IP do Fedora com a porta.";
+  }
+  return "Confira se o Fedora está na mesma rede Wi-Fi, se o servidor está ativo e se a Lili tem acesso à rede local nas permissões do Android. Depois toque em Atualizar.";
+}
 
 /** Endereço efetivo do backend: o configurado, ou o padrão. */
 export function getApiBaseUrl(): string {
@@ -62,28 +93,27 @@ export function getApiBaseUrl(): string {
   return config.NEXT_PUBLIC_API_URL;
 }
 
-/** Salva o endereço do backend; devolve false quando a URL é inválida. */
+/** Salva o endereço do backend; confirma a gravação por releitura. */
 export function setApiBaseUrl(url: string): boolean {
   const parsed = apiUrlSchema.safeParse(url.trim());
   if (!parsed.success) {
     return false;
   }
   try {
-    window.localStorage.setItem(
-      API_URL_STORAGE_KEY,
-      parsed.data.replace(/\/+$/, ""),
-    );
+    const value = parsed.data.replace(/\/+$/, "");
+    window.localStorage.setItem(API_URL_STORAGE_KEY, value);
+    return window.localStorage.getItem(API_URL_STORAGE_KEY) === value;
   } catch {
     return false;
   }
-  return true;
 }
 
 /** Remove o endereço configurado e restaura o padrão. */
-export function clearApiBaseUrl(): void {
+export function clearApiBaseUrl(): boolean {
   try {
     window.localStorage.removeItem(API_URL_STORAGE_KEY);
+    return window.localStorage.getItem(API_URL_STORAGE_KEY) === null;
   } catch {
-    // `localStorage` indisponível: nada a remover.
+    return false;
   }
 }

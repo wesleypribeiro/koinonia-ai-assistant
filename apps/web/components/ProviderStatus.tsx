@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { backendNetworkError } from "@/lib/config";
 import { ApiError, fetchHealthStatus, type HealthStatus } from "@/lib/api";
 
 /**
@@ -41,7 +42,9 @@ export default function ProviderStatus({
       setError(
         err instanceof ApiError
           ? err.message
-          : "Não foi possível consultar o backend.",
+          : err instanceof TypeError
+            ? backendNetworkError()
+            : "Não foi possível consultar o backend.",
       );
       setLoadState("error");
     }

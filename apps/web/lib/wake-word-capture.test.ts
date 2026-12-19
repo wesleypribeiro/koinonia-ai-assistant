@@ -50,7 +50,9 @@ describe("createMicrophoneCapture", () => {
     expect(getUserMedia).toHaveBeenCalledWith({
       audio: { sampleRate: 16000, channelCount: 1 },
     });
-    expect(context.audioWorklet.addModule).toHaveBeenCalledTimes(1);
+    expect(context.audioWorklet.addModule).toHaveBeenCalledWith(
+      "/wake-word/capture.js",
+    );
     expect(AudioWorkletNodeStub).toHaveBeenCalledWith(
       context,
       "wake-word-capture",
@@ -100,4 +102,18 @@ describe("createMicrophoneCapture", () => {
     expect(tracks[0].stop).toHaveBeenCalled();
     expect(context.close).toHaveBeenCalled();
   });
+});
+
+it("libera uma permissão recebida depois de desligar", async () => {
+  const track = new FakeTrack();
+  const createAudioContext = vi.fn();
+  const capture = createMicrophoneCapture({
+    getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track] }),
+    createAudioContext,
+  });
+  const pending = capture.start(vi.fn());
+  capture.stop();
+  await pending;
+  expect(track.stop).toHaveBeenCalledOnce();
+  expect(createAudioContext).not.toHaveBeenCalled();
 });

@@ -357,3 +357,36 @@ describe("OpenWakeWordEngine", () => {
     expect(detections).toHaveLength(1);
   });
 });
+
+it("permite ligar novamente após recusar o microfone", async () => {
+  const { runtime } = createFakeRuntime();
+  const fake = createFakeCapture();
+  fake.startSpy.mockRejectedValueOnce(
+    new DOMException("Denied", "NotAllowedError"),
+  );
+  const engine = new OpenWakeWordEngine(
+    {},
+    { loadRuntime: async () => runtime, createCapture: () => fake.capture },
+  );
+  await engine.start();
+  expect(engine.unavailableReason).toMatch(/permissão/i);
+  expect(engine.listening).toBe(false);
+  await engine.start();
+  expect(engine.available).toBe(true);
+  expect(engine.unavailableReason).toBeNull();
+  expect(engine.listening).toBe(true);
+  await engine.stop();
+});
+it("não pede microfone se desligado durante o carregamento", async () => {
+  const { runtime } = createFakeRuntime();
+  const fake = createFakeCapture();
+  const engine = new OpenWakeWordEngine(
+    {},
+    { loadRuntime: async () => runtime, createCapture: () => fake.capture },
+  );
+  const pending = engine.start();
+  await engine.stop();
+  await pending;
+  expect(fake.startSpy).not.toHaveBeenCalled();
+  expect(engine.listening).toBe(false);
+});

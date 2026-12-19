@@ -238,6 +238,7 @@ export class OpenWakeWordEngine implements WakeWordEngine {
 
   private readonly deps: Required<OpenWakeWordEngineDeps>;
   private pipeline: OpenWakeWordPipeline | null = null;
+  private generation = 0;
   private capture: MicrophoneCapture | null = null;
   private accumulator = new SampleAccumulator();
   private processing: Promise<void> = Promise.resolve();
@@ -268,6 +269,7 @@ export class OpenWakeWordEngine implements WakeWordEngine {
     if (this.listening) {
       return;
     }
+    const generation = ++this.generation;
     if (this.pipeline === null) {
       const loaded = await this.loadModels();
       if (!loaded) {
@@ -277,26 +279,35 @@ export class OpenWakeWordEngine implements WakeWordEngine {
         return;
       }
     }
+    if (generation !== this.generation) return;
     this.capture = this.deps.createCapture();
     try {
       await this.capture.start((samples, sampleRate) => {
         this.onAudio(samples, sampleRate);
       });
     } catch (err) {
+      if (generation !== this.generation) return;
+      this.capture?.stop();
       this.capture = null;
       this.available = false;
       this.unavailableReason =
-        err instanceof Error
-          ? `Não foi possível acessar o microfone: ${err.message}`
-          : "Não foi possível acessar o microfone.";
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "Verifique a permissão do microfone nas configurações do app e tente ligar a escuta novamente."
+          : err instanceof DOMException && err.name === "AbortError"
+            ? "Não foi possível iniciar o processador de áudio. Tente ligar a escuta novamente."
+            : "Não foi possível iniciar a captura do microfone.";
       log(`motor indisponível: ${this.unavailableReason}`);
       return;
     }
+    if (generation !== this.generation) return;
+    this.available = true;
+    this.unavailableReason = null;
     this.listening = true;
     log(`escuta ligada (palavra "${this.wakeWord}", limiar ${this.threshold})`);
   }
 
   async stop(): Promise<void> {
+    this.generation += 1;
     if (!this.listening && this.capture === null) {
       return;
     }
@@ -374,6 +385,7 @@ export class OpenWakeWordEngine implements WakeWordEngine {
   }
 
   private onAudio(samples: Float32Array, sampleRate: number): void {
+    const generation = this.generation;
     const at16k =
       sampleRate === WAKE_WORD_SAMPLE_RATE
         ? samples
@@ -386,11 +398,19 @@ export class OpenWakeWordEngine implements WakeWordEngine {
       // Encadeia o processamento para nunca rodar dois trechos em
       // paralelo nem reordenar as pontuações.
       this.processing = this.processing.then(async () => {
-        if (this.paused || this.pipeline === null) {
+        if (
+          generation !== this.generation ||
+          this.paused ||
+          this.pipeline === null
+        ) {
           return;
         }
         const score = await this.pipeline.processChunk(chunkInt16);
-        if (!this.pipeline.isDetection(score)) {
+        if (
+          generation !== this.generation ||
+          this.paused ||
+          !this.pipeline.isDetection(score)
+        ) {
           return;
         }
         const now = performance.now();

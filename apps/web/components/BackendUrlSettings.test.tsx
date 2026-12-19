@@ -87,3 +87,26 @@ describe("BackendUrlSettings", () => {
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each(["gravação", "releitura"])("não confirma falha de %s", (etapa) => {
+  localStorage.clear();
+  const onSaved = vi.fn();
+  render(<BackendUrlSettings onSaved={onSaved} />);
+  fireEvent.click(screen.getByText("Configurar endereço do backend"));
+  fireEvent.change(screen.getByLabelText("Endereço do backend"), {
+    target: { value: "http://192.168.1.20:8000" },
+  });
+  const spy = vi
+    .spyOn(Storage.prototype, etapa === "gravação" ? "setItem" : "getItem")
+    .mockImplementationOnce(() => {
+      throw new Error("bloqueado");
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  spy.mockRestore();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Não foi possível confirmar",
+  );
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(screen.queryByRole("status")).toBeNull();
+  localStorage.clear();
+});

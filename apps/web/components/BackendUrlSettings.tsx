@@ -18,6 +18,7 @@ import {
   config,
   getApiBaseUrl,
   setApiBaseUrl,
+  isValidBackendUrl,
 } from "@/lib/config";
 
 type BackendUrlSettingsProps = {
@@ -35,32 +36,32 @@ export default function BackendUrlSettings({
 
   function handleSave(): void {
     const trimmed = draft.trim();
-    if (trimmed.length === 0) {
-      clearApiBaseUrl();
-      setApiUrl(config.NEXT_PUBLIC_API_URL);
-      setDraft(config.NEXT_PUBLIC_API_URL);
-      setMessage(
-        `Endereço do backend restaurado para o padrão (${config.NEXT_PUBLIC_API_URL}).`,
+    setMessage(null);
+    if (trimmed && !isValidBackendUrl(trimmed)) {
+      setError(
+        "Endereço inválido — use HTTP ou HTTPS, sem credenciais, parâmetros ou fragmentos. Exemplo: http://192.168.1.10:8000.",
       );
-      setError(null);
-      onSaved?.();
       return;
     }
-    if (setApiBaseUrl(trimmed)) {
-      const saved = getApiBaseUrl();
-      setApiUrl(saved);
-      setDraft(saved);
-      setMessage(
-        `Endereço do backend salvo: ${saved}. As próximas chamadas usam este endereço.`,
-      );
-      setError(null);
-      onSaved?.();
-    } else {
+    const confirmed = trimmed ? setApiBaseUrl(trimmed) : clearApiBaseUrl();
+    if (!confirmed) {
       setError(
-        "Endereço inválido — use uma URL completa, como http://192.168.1.10:8000.",
+        "Não foi possível confirmar a alteração no armazenamento local. Verifique o endereço e tente novamente.",
       );
-      setMessage(null);
+      return;
     }
+    const saved = trimmed
+      ? trimmed.replace(/\/+$/, "")
+      : config.NEXT_PUBLIC_API_URL;
+    setApiUrl(saved);
+    setDraft(saved);
+    setMessage(
+      trimmed
+        ? `Endereço do backend salvo: ${saved}. As próximas chamadas usam este endereço.`
+        : `Endereço do backend restaurado para o padrão (${saved}).`,
+    );
+    setError(null);
+    onSaved?.();
   }
 
   return (
