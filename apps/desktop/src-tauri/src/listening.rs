@@ -1,11 +1,9 @@
 //! Estado da escuta da palavra "Lili" no shell (tarefas 3.2 e 3.4).
 //!
-//! A detecção em si roda no app web (openWakeWord via WASM, agente
-//! web): o shell só guarda se a escuta está ligada, repassa o comando
-//! de ligar/desligar para o app web por evento e reflete o estado na
-//! bandeja (ícone e menu). Nenhum áudio passa por aqui — o microfone
-//! é captado pela webview e descartado após o uso, como na decisão 4
-//! da change.
+//! A WebView executa a detecção local por openWakeWord via WASM.
+//! O shell encaminha o clique da bandeja para a interface e atualiza
+//! o ícone quando recebe a confirmação da escuta. Nenhum áudio passa
+//! pelo shell.
 //!
 //! Escuta em segundo plano no Fedora (3.4): o caminho usado é a
 //! webview com a janela oculta — fechar a janela esconde o app na
@@ -66,16 +64,6 @@ impl Listening {
         *self.state.lock().unwrap()
     }
 
-    /// Alterna o estado e devolve o novo estado.
-    pub fn toggle(&self) -> ListeningState {
-        let mut state = self.state.lock().unwrap();
-        *state = match *state {
-            ListeningState::Off => ListeningState::On,
-            ListeningState::On => ListeningState::Off,
-        };
-        *state
-    }
-
     pub fn set(&self, state: ListeningState) {
         *self.state.lock().unwrap() = state;
     }
@@ -109,12 +97,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn toggle_alterna_e_volta() {
+    fn reflete_estado_confirmado_pela_interface() {
         let listening = Listening::new();
         assert_eq!(listening.get(), ListeningState::Off);
-        assert_eq!(listening.toggle(), ListeningState::On);
+        listening.set(ListeningState::On);
         assert_eq!(listening.get(), ListeningState::On);
-        assert_eq!(listening.toggle(), ListeningState::Off);
+        listening.set(ListeningState::Off);
+        assert_eq!(listening.get(), ListeningState::Off);
     }
 
     #[test]

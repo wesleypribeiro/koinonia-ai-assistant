@@ -20,6 +20,13 @@ O sistema SHALL ter uma versão Fedora instalável (`.rpm` e `.AppImage`, gerado
 - **WHEN** a janela é fechada com a escuta ligada
 - **THEN** o app continua na bandeja e a escuta continua
 
+#### Scenario: Alternar a escuta pelo menu
+
+- **WHEN** Wesley escolhe ligar ou desligar a escuta na bandeja
+- **THEN** o controle da conversa executa a mesma ação do botão e o menu reflete o estado confirmado pelo motor
+- **AND** uma falha ao abrir o microfone não deixa o ícone indicando escuta ativa
+- **AND** desligar durante um pedido ativado pela palavra cancela a gravação sem envio
+
 ### Requirement: Versão Fedora sobe o backend sozinha (objetivo)
 
 A versão Fedora SHALL, como objetivo, iniciar o backend sozinha ao abrir (binário acompanhante: uvicorn com o Python do ambiente do Applio e as variáveis do `.env` de `apps/api`) e desligá-lo ao fechar. Se o acompanhante falhar ou não estiver configurado, o sistema SHALL avisar e continuar funcionando com o backend iniciado manualmente, como hoje — o fluxo manual SHALL NOT ser removido.

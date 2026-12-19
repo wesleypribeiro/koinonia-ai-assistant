@@ -12,7 +12,7 @@ use tauri::{
     App, Manager,
 };
 
-use crate::listening::{Listening, ListeningState};
+use crate::listening::ListeningState;
 
 /// IDs dos itens de menu da bandeja.
 pub const MENU_OPEN: &str = "abrir";
@@ -54,7 +54,6 @@ pub fn build_tray(app: &App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
-            let listening = app.state::<Listening>();
             match event.id().as_ref() {
                 MENU_OPEN => {
                     if let Some(window) = app.get_webview_window("main") {
@@ -63,8 +62,15 @@ pub fn build_tray(app: &App) -> tauri::Result<()> {
                     }
                 }
                 MENU_TOGGLE_LISTENING => {
-                    let state = listening.toggle();
-                    crate::commands::apply_listening_state(app, state);
+                    // A interface confirma o resultado por set_listening.
+                    if let Some(window) = app.get_webview_window("main") {
+                        if window
+                            .eval("document.getElementById('lili-listening-toggle')?.click()")
+                            .is_err()
+                        {
+                            eprintln!("[LiliAI] Não foi possível acionar a escuta pela bandeja.");
+                        }
+                    }
                 }
                 MENU_QUIT => {
                     app.exit(0);

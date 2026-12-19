@@ -439,3 +439,49 @@ it("encerra pela duração de áudio sem esperar timers de uma página oculta", 
   expect(off).toHaveBeenCalled();
   view.unmount();
 });
+
+it("o controle da bandeja inicia e cancela pelo mesmo botão, sem anunciar sucesso em falha", async () => {
+  const invoke = vi.fn().mockResolvedValue("off");
+  vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+  const toggle = () =>
+    document.getElementById("lili-listening-toggle")!.click();
+  try {
+    const failed = createFakeEngine(false);
+    const unavailable = render(
+      <WakeWordListener
+        engine={failed.engine}
+        conversationStatus="idle"
+        onWakeWord={vi.fn()}
+        onActivationTimeout={vi.fn()}
+      />,
+    );
+    await act(async () => toggle());
+    expect(invoke).not.toHaveBeenCalledWith("set_listening", {
+      listening: true,
+    });
+    unavailable.unmount();
+    const control = createFakeEngine();
+    const cancel = vi.fn();
+    const view = render(
+      <WakeWordListener
+        engine={control.engine}
+        conversationStatus="idle"
+        onWakeWord={vi.fn()}
+        onActivationTimeout={cancel}
+      />,
+    );
+    await act(async () => toggle());
+    expect(invoke).toHaveBeenLastCalledWith("set_listening", {
+      listening: true,
+    });
+    act(() => control.emit());
+    await act(async () => toggle());
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenLastCalledWith("set_listening", {
+      listening: false,
+    });
+    view.unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -100,15 +100,12 @@ Wesley — não arquivar sem o retorno dele:
   2026-12-10 ("vamos deixar assim por hora"). Verificação 4.1 aberta.
 - `reels-recording` — modo de gravação 9:16 com painel de falas.
   Verificação 2.1 em navegador real aberta.
-- `versoes-fedora-android` — palavra "Lili" treinada (openWakeWord,
-  recall 90% no limiar 0,5; aviso de disparo em silêncio 1/30),
-  escuta funcionando na web. App Fedora: avatar e motor confirmados
-  em 2026-12-15; microfone liberado na webview (`f55d658`) e backend
-  que não sobe sozinho (sidecar roda a cópia empacotada sem `.env` e
-  o backend exige `APP_ENV`; contorno: `api_dir` em
-  `~/.config/dev.koinonia.lili-ai/lili-ai-desktop.json`) aguardando
-  rebuild/teste e a escolha de Wesley. APK debug instalado no S24
-  em 2026-12-17, avatar com textura confirmado.
+- `versoes-fedora-android` — detecção local de “Lili” com quatro
+  pontuações consecutivas a partir de 0,90. No S24, Wesley confirmou cinco
+  chamadas intencionais no reteste offline. Uso prolongado com ruído
+  ainda precisa de medição. No Fedora, a janela e a bandeja responderam
+  por voz. O backend acompanhante funcionou com `LILI_API_DIR` apontando
+  para `apps/api` apenas na sessão. O pacote não contém o `.env`.
 - `lista-local-tarefas` — comandos de voz/texto sobre lista local
   (criar/listar/concluir/apagar, confirmação antes de apagar),
   painel somente leitura escondido num **menu hambúrguer** no

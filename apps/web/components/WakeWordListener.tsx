@@ -234,6 +234,7 @@ export default function WakeWordListener({
         {STATE_LABEL[state]}
       </p>
       <button
+        id="lili-listening-toggle"
         type="button"
         onClick={() => {
           setUnavailableReason(null);
