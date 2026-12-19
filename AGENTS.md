@@ -115,24 +115,12 @@ Wesley — não arquivar sem o retorno dele:
   cabeçalho (o avatar é o destaque; no modo Reels some tudo).
   Verificação 4.2 aberta.
 
-### Bloqueio atual: app Android não alcança o backend
+### Validação posterior no S24 (19/12/2026)
 
-App configurado para `http://192.168.1.15:8000` (IP do Fedora na
-Wi-Fi de casa; pode mudar via DHCP). Já descartado por evidência:
-rede (o `/health` abre no Chrome do celular), firewall (porta 8000
-já liberada), CORS (origem `http://tauri.localhost` liberada em
-`e67e9b0` e provada por curl), CSP (`connect-src` libera http/https),
-service worker (não intercepta outra origem), cleartext
-(`usesCleartextTraffic=true` no Gradle/manifesto). Mesmo assim,
-apertar Atualizar no app não gera linha nenhuma no log do uvicorn —
-o pedido é barrado dentro do webview antes da rede.
-
-Próximo passo combinado: inspecionar o console do app (APK debug) —
-celular no USB com depuração ligada, `chrome://inspect/#devices` no
-Chrome do Fedora, e coletar `location.origin` e o resultado de
-`fetch('http://192.168.1.15:8000/health')` no console. Origem
-`https://` indica conteúdo misto; origem http com erro indica
-bloqueio do Android sobre o app na rede local.
+- As changes `conexao-android-rede-local` e `corrigir-escuta-android` foram verificadas e arquivadas. No Android 17 do S24, o WebView registrou `ERR_LOCAL_NETWORK_PERMISSION_MISSING`. Wesley autorizou uma exceção pontual via ADB Wi-Fi para a permissão de rede local da Lili. O endereço persistiu e o servidor respondeu HTTP 200.
+- O AudioWorklet usa o script local `/wake-word/capture.js`. O APK declara as duas permissões de áudio exigidas pelo Wry. Wesley autorizou o microfone na tela e confirmou uma resposta por voz após ativação.
+- A change `conversa-voz-sem-toque` introduz o encerramento por silêncio. Wesley confirmou resposta sem toque com o app aberto. Para o estado dos testes em segundo plano, consulte o tasks.md correspondente.
+- O endereço do Colab expirou com HTTP 404. A sessão e a URL são manuais. Verificar o provedor ativo depois de uma conversão real, pois o estado inicial só reflete a configuração.
 
 ### Decisões em aberto
 

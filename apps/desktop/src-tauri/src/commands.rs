@@ -33,9 +33,6 @@ pub fn apply_listening_state(app: &AppHandle, state: ListeningState) {
 
     #[cfg(not(target_os = "android"))]
     crate::tray::refresh_tray(app, state);
-
-    #[cfg(target_os = "android")]
-    crate::mobile::apply_listening_service(app, state);
 }
 
 #[tauri::command]
@@ -66,14 +63,15 @@ pub fn get_listening(app: AppHandle) -> ListeningState {
 /// (evento `lili://listening-changed`) e, no Android, ao serviço em
 /// primeiro plano.
 #[tauri::command]
-pub fn set_listening(app: AppHandle, listening: bool) -> ListeningState {
+pub async fn set_listening(app: AppHandle, listening: bool) -> Result<ListeningState, String> {
     let state = if listening {
         ListeningState::On
     } else {
         ListeningState::Off
     };
+    crate::mobile::apply_listening_service(&app, state)?;
     apply_listening_state(&app, state);
-    state
+    Ok(state)
 }
 
 #[tauri::command]

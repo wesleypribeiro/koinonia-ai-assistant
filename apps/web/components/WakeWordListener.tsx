@@ -21,6 +21,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { syncListening } from "@/lib/listening-shell";
 import type { WakeWordEngine } from "@/lib/wake-word";
 
 export type WakeWordListenerState =
@@ -37,10 +38,12 @@ const STATE_LABEL: Record<WakeWordListenerState, string> = {
 };
 
 /** Nível de áudio acima do qual há voz no microfone (RMS 0–1). */
-const VOICE_LEVEL = 0.05;
+const VOICE_LEVEL = 0.025;
 
 /** Intervalo de verificação de voz durante a ativação, em ms. */
-const VOICE_CHECK_MS = 500;
+const VOICE_CHECK_MS = 100;
+const END_PAUSE_MS = 1300;
+const MAX_RECORDING_MS = 60000;
 
 export type WakeWordListenerProps = {
   /** Motor de wake word (null desativa o componente). */
@@ -51,6 +54,7 @@ export type WakeWordListenerProps = {
   onWakeWord: () => void;
   /** Chamado quando nada é dito após a ativação: cancela a gravação. */
   onActivationTimeout: () => void;
+  onSpeechEnd?: () => void;
   /** Nível de áudio do microfone (0–1), para detectar silêncio. */
   getAudioLevel?: () => number;
   /** Silêncio após a ativação até voltar a ouvir, em ms (padrão: 8000). */
@@ -62,6 +66,7 @@ export default function WakeWordListener({
   conversationStatus,
   onWakeWord,
   onActivationTimeout,
+  onSpeechEnd,
   getAudioLevel,
   silenceTimeoutMs = 8000,
 }: WakeWordListenerProps) {
@@ -71,13 +76,14 @@ export default function WakeWordListener({
     null,
   );
   const previousStatusRef = useRef<ConversationStatus>(conversationStatus);
-  const lastVoiceAtRef = useRef(0);
+  const speechEndRef = useRef(onSpeechEnd);
   // Os callbacks do pai mudam a cada render (o `startRecording` da
   // conversa não é memoizado); guardá-los numa ref evita que a
   // assinatura da detecção seja refeita a cada render.
   const onWakeWordRef = useRef(onWakeWord);
   const onActivationTimeoutRef = useRef(onActivationTimeout);
   useEffect(() => {
+    speechEndRef.current = onSpeechEnd;
     onWakeWordRef.current = onWakeWord;
     onActivationTimeoutRef.current = onActivationTimeout;
   });
@@ -113,11 +119,23 @@ export default function WakeWordListener({
       if (!engine.available) {
         setUnavailableReason(engine.unavailableReason);
         setEnabled(false);
+        return;
       }
+      void syncListening(true).catch(() => {
+        if (!cancelled) {
+          setUnavailableReason(
+            "Não foi possível iniciar a escuta em segundo plano.",
+          );
+          setEnabled(false);
+        }
+      });
     });
     return () => {
       cancelled = true;
       void engine.stop();
+      void syncListening(false).catch(() =>
+        console.warn("[WakeWord] Falha ao encerrar o serviço de escuta."),
+      );
     };
   }, [enabled, engine]);
 
@@ -130,7 +148,6 @@ export default function WakeWordListener({
       return;
     }
     return engine.onDetection(() => {
-      lastVoiceAtRef.current = performance.now();
       setActivated(true);
       onWakeWordRef.current();
     });
@@ -153,26 +170,36 @@ export default function WakeWordListener({
     previousStatusRef.current = conversationStatus;
   }, [conversationStatus]);
 
-  // Silêncio após a ativação: sem voz no microfone por ~8 s, cancela a
-  // gravação sem chamar o backend e volta a ouvir.
+  // Só a ativação pela palavra encerra a gravação por silêncio.
   useEffect(() => {
-    if (state !== "ativada") {
-      return;
-    }
+    if (state !== "ativada" || conversationStatus !== "listening") return;
+    const start = performance.now();
+    let lastVoice = start;
+    let consecutive = 0;
+    let heardSpeech = false;
     const interval = window.setInterval(() => {
       const now = performance.now();
-      if (getAudioLevel !== undefined && getAudioLevel() > VOICE_LEVEL) {
-        lastVoiceAtRef.current = now;
+      if ((getAudioLevel?.() ?? 0) > VOICE_LEVEL) {
+        consecutive++;
+        if (consecutive >= 2) heardSpeech = true;
+        lastVoice = now;
+      } else {
+        consecutive = 0;
+      }
+      const expired = now - start >= MAX_RECORDING_MS;
+      if (
+        heardSpeech
+          ? !expired && now - lastVoice < END_PAUSE_MS
+          : now - start < silenceTimeoutMs
+      )
         return;
-      }
-      if (now - lastVoiceAtRef.current >= silenceTimeoutMs) {
-        window.clearInterval(interval);
-        setActivated(false);
-        onActivationTimeoutRef.current();
-      }
+      window.clearInterval(interval);
+      setActivated(false);
+      if (heardSpeech && speechEndRef.current) speechEndRef.current();
+      else onActivationTimeoutRef.current();
     }, VOICE_CHECK_MS);
     return () => window.clearInterval(interval);
-  }, [state, getAudioLevel, silenceTimeoutMs]);
+  }, [state, conversationStatus, getAudioLevel, silenceTimeoutMs]);
 
   if (engine === null) {
     return null;
@@ -193,6 +220,8 @@ export default function WakeWordListener({
           setUnavailableReason(null);
           if (enabled) {
             // Desligar encerra também a ativação em andamento.
+            if (activated && state === "ativada")
+              onActivationTimeoutRef.current();
             setActivated(false);
           }
           setEnabled(!enabled);

@@ -65,7 +65,7 @@ class LiliListeningService : Service() {
     }
     wakeLock?.acquire()
     isRunning = true
-    return START_STICKY
+    return START_NOT_STICKY
   }
 
   override fun onDestroy() {

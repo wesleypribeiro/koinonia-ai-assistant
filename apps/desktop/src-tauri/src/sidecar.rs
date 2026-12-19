@@ -84,6 +84,19 @@ impl std::error::Error for SidecarError {}
 /// executável — um caminho configurado que não existe é erro, não
 /// silêncio, para o usuário saber o que corrigir.
 pub fn resolve_applio_python(configured: Option<&str>) -> Result<PathBuf, SidecarError> {
+    let env_path = std::env::var("LILI_APPLIO_PYTHON").ok();
+    resolve_python_from(
+        configured,
+        env_path.as_deref(),
+        DEFAULT_APPLIO_PYTHON_CANDIDATES,
+    )
+}
+
+fn resolve_python_from(
+    configured: Option<&str>,
+    env_path: Option<&str>,
+    candidates: &[&str],
+) -> Result<PathBuf, SidecarError> {
     let mut tried: Vec<PathBuf> = Vec::new();
     if let Some(path) = configured.filter(|p| !p.is_empty()) {
         let path = PathBuf::from(path);
@@ -93,7 +106,7 @@ pub fn resolve_applio_python(configured: Option<&str>) -> Result<PathBuf, Sideca
         }
         return Err(SidecarError::PythonNaoEncontrado(tried));
     }
-    if let Ok(env_path) = std::env::var("LILI_APPLIO_PYTHON") {
+    if let Some(env_path) = env_path {
         if !env_path.is_empty() {
             let path = PathBuf::from(env_path);
             tried.push(path.clone());
@@ -103,7 +116,7 @@ pub fn resolve_applio_python(configured: Option<&str>) -> Result<PathBuf, Sideca
             return Err(SidecarError::PythonNaoEncontrado(tried));
         }
     }
-    for candidate in DEFAULT_APPLIO_PYTHON_CANDIDATES {
+    for candidate in candidates {
         let path = PathBuf::from(candidate);
         tried.push(path.clone());
         if is_executable_python(&path) {
@@ -284,9 +297,7 @@ mod tests {
         let configured = make_fake_python(dir.path(), "python-config");
         let other = make_fake_python(dir.path(), "python-outro");
         // Mesmo com outro Python no ambiente, o configurado vence.
-        std::env::set_var("LILI_APPLIO_PYTHON", &other);
-        let found = resolve_applio_python(Some(configured.to_str().unwrap())).unwrap();
-        std::env::remove_var("LILI_APPLIO_PYTHON");
+        let found = resolve_python_from(configured.to_str(), other.to_str(), &[]).unwrap();
         assert_eq!(found, configured);
     }
 
@@ -294,19 +305,18 @@ mod tests {
     fn resolve_python_usa_a_variavel_de_ambiente() {
         let dir = tempfile::tempdir().unwrap();
         let python = make_fake_python(dir.path(), "python-env");
-        std::env::set_var("LILI_APPLIO_PYTHON", &python);
-        let found = resolve_applio_python(None).unwrap();
-        std::env::remove_var("LILI_APPLIO_PYTHON");
+        let found = resolve_python_from(None, python.to_str(), &[]).unwrap();
         assert_eq!(found, python);
     }
 
     #[test]
     fn resolve_python_sem_nada_falha_listando_os_tentados() {
-        std::env::remove_var("LILI_APPLIO_PYTHON");
-        let err = resolve_applio_python(None).unwrap_err();
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("python-ausente");
+        let err = resolve_python_from(None, None, &[missing.to_str().unwrap()]).unwrap_err();
         match err {
             SidecarError::PythonNaoEncontrado(tried) => {
-                assert!(!tried.is_empty());
+                assert_eq!(tried, vec![missing]);
             }
             other => panic!("erro inesperado: {other}"),
         }

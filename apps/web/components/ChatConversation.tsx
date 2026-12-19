@@ -94,6 +94,7 @@ export default function ChatConversation({
   // Ativação por voz sem pedido: a gravação é descartada sem chamar o
   // backend (a escuta volta para `ouvindo`).
   const discardRecordingRef = useRef(false);
+  const captureGeneration = useRef(0);
 
   /**
    * Motor de wake word (change versoes-fedora-android). Criar o motor
@@ -288,7 +289,12 @@ export default function ChatConversation({
     setRvcNotice(null);
     setLatency(null);
     try {
+      const generation = ++captureGeneration.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (generation !== captureGeneration.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       chunksRef.current = [];
       // A esfera reage ao áudio real do microfone.
@@ -300,7 +306,12 @@ export default function ChatConversation({
         }
       };
       recorder.onstop = () => {
-        const audio = new Blob(chunksRef.current, { type: "audio/webm" });
+        recorderRef.current = null;
+        streamRef.current = null;
+        const audio = new Blob(chunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        chunksRef.current = [];
         stream.getTracks().forEach((track) => track.stop());
         levelSourceRef.current?.close();
         levelSourceRef.current = null;
@@ -333,12 +344,17 @@ export default function ChatConversation({
       recorder.start();
       setStatus("listening");
     } catch {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      levelSourceRef.current?.close();
+      levelSourceRef.current = null;
+      recorderRef.current = null;
       setError("Não foi possível acessar o microfone. Verifique a permissão.");
     }
   }
 
   function stopRecording(): void {
-    recorderRef.current?.stop();
+    if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
   }
 
   /**
@@ -347,7 +363,11 @@ export default function ChatConversation({
    * `stopRecording`, que envia normalmente.
    */
   const cancelRecording = useCallback(() => {
-    if (recorderRef.current !== null) {
+    captureGeneration.current++;
+    if (
+      recorderRef.current !== null &&
+      recorderRef.current.state !== "inactive"
+    ) {
       discardRecordingRef.current = true;
       recorderRef.current.stop();
     }
@@ -357,7 +377,7 @@ export default function ChatConversation({
     <section
       id="conversa"
       aria-label="Conversa com a assistente"
-      className="flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center gap-4 overflow-hidden"
+      className={`flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center ${recording ? "gap-2 overflow-y-auto" : "gap-4 overflow-hidden"}`}
     >
       {avatarFailed ? (
         <AudioOrb state={orbState} getLevel={getLevel} />
@@ -394,6 +414,7 @@ export default function ChatConversation({
         conversationStatus={status}
         onWakeWord={() => void startRecording()}
         onActivationTimeout={cancelRecording}
+        onSpeechEnd={stopRecording}
         getAudioLevel={getLevel}
       />
 
@@ -406,7 +427,7 @@ export default function ChatConversation({
       <ol
         ref={historyRef}
         aria-label="Histórico da sessão"
-        className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto pr-1"
+        className={`flex w-full flex-1 flex-col gap-3 overflow-y-auto pr-1 ${recording ? "min-h-14" : "min-h-0"}`}
       >
         {messages.map((message, index) => (
           <li
@@ -454,7 +475,7 @@ export default function ChatConversation({
       )}
 
       <form
-        className="flex w-full gap-2"
+        className="flex w-full shrink-0 gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void sendMessage(input);

@@ -85,21 +85,23 @@ fn register_plugin<R: Runtime>(
 /// Liga/desliga o serviço conforme o estado da escuta. Chamado pelo
 /// `set_listening` (commands.rs). No desktop não faz nada.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub fn apply_listening_service<R: Runtime>(app: &AppHandle<R>, state: ListeningState) {
+pub fn apply_listening_service<R: Runtime>(
+    app: &AppHandle<R>,
+    state: ListeningState,
+) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
         let result = match state {
             ListeningState::On => start_service(app),
             ListeningState::Off => stop_service(app),
         };
-        if let Err(err) = result {
-            eprintln!("[LiliAI] serviço em primeiro plano: {err}");
-        }
+        result?;
     }
     #[cfg(not(target_os = "android"))]
     {
         let _ = (app, state);
     }
+    Ok(())
 }
 
 #[cfg(target_os = "android")]

@@ -344,3 +344,58 @@ describe("WakeWordListener", () => {
     expect(onActivationTimeout).toHaveBeenCalledTimes(1);
   });
 });
+
+it("encerra um pedido uma única vez após a pausa e sincroniza o shell", async () => {
+  const control = createFakeEngine(),
+    end = vi.fn(),
+    cancel = vi.fn(),
+    invoke = vi.fn().mockResolvedValue("on");
+  vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+  let level = 0.3;
+  const props = {
+    engine: control.engine,
+    onWakeWord: vi.fn(),
+    onSpeechEnd: end,
+    onActivationTimeout: cancel,
+    getAudioLevel: () => level,
+  };
+  const { rerender, unmount } = render(
+    <WakeWordListener {...props} conversationStatus="idle" />,
+  );
+  try {
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Ligar a escuta por voz" }),
+      ),
+    );
+    expect(invoke).toHaveBeenCalledWith("set_listening", { listening: true });
+    vi.useFakeTimers();
+    act(() => control.emit());
+    rerender(<WakeWordListener {...props} conversationStatus="listening" />);
+    act(() => {
+      vi.advanceTimersByTime(400);
+      level = 0;
+      vi.advanceTimersByTime(1000);
+    });
+    expect(end).not.toHaveBeenCalled();
+    act(() => {
+      level = 0.4;
+      vi.advanceTimersByTime(400);
+      level = 0;
+      vi.advanceTimersByTime(1500);
+    });
+    expect(end).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+    await act(async () => unmount());
+    expect(invoke).toHaveBeenLastCalledWith("set_listening", {
+      listening: false,
+    });
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

@@ -26,6 +26,13 @@ class LiliListeningPlugin(private val activity: Activity) : Plugin(activity) {
   /** Liga o serviço em primeiro plano (notificação "Ouvindo por 'Lili...'"). */
   @Command
   fun start(invoke: Invoke) {
+    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+          android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      activity.runOnUiThread {
+        activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
+      }
+    }
     val intent = Intent(activity, LiliListeningService::class.java)
     ContextCompat.startForegroundService(activity, intent)
     invoke.resolve(JSObject().apply { put("running", true) })

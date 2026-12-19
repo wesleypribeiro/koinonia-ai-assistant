@@ -165,7 +165,10 @@ export async function fetchTasks(): Promise<TaskItem[]> {
 /** Envia o áudio gravado e devolve a transcrição em português brasileiro. */
 export async function transcribeAudio(audio: Blob): Promise<string> {
   const form = new FormData();
-  form.append("file", audio, "gravacao.webm");
+  const type = audio.type.split(";")[0];
+  const extension =
+    type === "audio/mp4" ? "mp4" : type === "audio/ogg" ? "ogg" : "webm";
+  form.append("file", audio, `gravacao.${extension}`);
   const response = await fetch(`${getApiBaseUrl()}/transcribe`, {
     method: "POST",
     body: form,
