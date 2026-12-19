@@ -112,6 +112,17 @@ export class OpenWakeWordPipeline {
     private readonly threshold: number,
   ) {}
 
+  /** Compartilha os modelos, mas não o histórico nem a inferência em curso. */
+  freshWindow(): OpenWakeWordPipeline {
+    return new OpenWakeWordPipeline(
+      this.melSession,
+      this.embeddingSession,
+      this.classifierSession,
+      this.tensorFactory,
+      this.threshold,
+    );
+  }
+
   /** Processa um trecho de 80 ms e devolve a pontuação (0 a 1). */
   async processChunk(samples: Int16Array): Promise<number> {
     const mel = await this.runMelspec(samples);
@@ -317,7 +328,7 @@ export class OpenWakeWordEngine implements WakeWordEngine {
     this.measure = undefined;
     this.capture?.stop();
     this.capture = null;
-    this.accumulator.clear();
+    this.clearDetectionWindow();
     this.listening = false;
     this.paused = false;
     log("escuta desligada");
@@ -347,11 +358,17 @@ export class OpenWakeWordEngine implements WakeWordEngine {
     };
   }
 
+  private clearDetectionWindow() {
+    this.accumulator.clear();
+    this.pipeline = this.pipeline?.freshWindow() ?? null;
+  }
+
   setPaused(paused: boolean): void {
     if (this.paused === paused) {
       return;
     }
     this.paused = paused;
+    if (paused) this.clearDetectionWindow();
     log(paused ? "detecção pausada" : "detecção retomada");
   }
 
@@ -414,6 +431,8 @@ export class OpenWakeWordEngine implements WakeWordEngine {
 
   private onAudio(samples: Float32Array, sampleRate: number): void {
     const generation = this.generation;
+    const pipeline = this.pipeline;
+    if (this.paused || !pipeline) return;
     const at16k =
       sampleRate === WAKE_WORD_SAMPLE_RATE
         ? samples
@@ -429,15 +448,16 @@ export class OpenWakeWordEngine implements WakeWordEngine {
         if (
           generation !== this.generation ||
           this.paused ||
-          this.pipeline === null
+          pipeline !== this.pipeline
         ) {
           return;
         }
-        const score = await this.pipeline.processChunk(chunkInt16);
+        const score = await pipeline.processChunk(chunkInt16);
         if (
           generation !== this.generation ||
           this.paused ||
-          !this.pipeline.isDetection(score)
+          pipeline !== this.pipeline ||
+          !pipeline.isDetection(score)
         ) {
           return;
         }

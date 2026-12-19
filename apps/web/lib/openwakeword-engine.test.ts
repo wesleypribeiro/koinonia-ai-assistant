@@ -411,3 +411,29 @@ it("mede 100 ms de áudio por vez durante a pausa da inferência", async () => {
   expect(level).toHaveBeenCalledTimes(1);
   await engine.stop();
 });
+
+it("exige novo contexto após a pausa mesmo com uma inferência pendente", async () => {
+  const { runtime, sessions } = createFakeRuntime(0.9);
+  const fake = createFakeCapture();
+  const engine = new OpenWakeWordEngine(
+    { debounceMs: 0 },
+    { loadRuntime: async () => runtime, createCapture: () => fake.capture },
+  );
+  await engine.start();
+  fake.emit(new Float32Array(1280 * 40).fill(0.1));
+  await flush();
+  expect(sessions.classifier.runSpy).toHaveBeenCalled();
+  const notify = vi.fn();
+  engine.onDetection(notify);
+  fake.emit(new Float32Array(1280));
+  engine.setPaused(true);
+  fake.emit(new Float32Array(1280 * 40));
+  engine.setPaused(false);
+  fake.emit(new Float32Array(1280 * 2));
+  await flush();
+  expect(notify).not.toHaveBeenCalled();
+  fake.emit(new Float32Array(1280 * 40).fill(0.1));
+  await flush();
+  expect(notify).toHaveBeenCalled();
+  await engine.stop();
+});

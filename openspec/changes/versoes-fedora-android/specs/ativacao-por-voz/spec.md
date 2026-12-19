@@ -57,6 +57,10 @@ O sistema SHALL pausar a detecção da palavra enquanto a assistente está falan
 - **WHEN** a assistente está falando a resposta (e diz o próprio nome, "Lili")
 - **THEN** a escuta não ativa — a detecção está pausada até a resposta terminar
 
+#### Scenario: Retomada sem repetir a palavra anterior
+- **WHEN** a conversa termina ou um pedido sem voz é descartado
+- **THEN** a detecção exige uma nova janela de áudio, sem usar quadros ou inferências anteriores à pausa
+
 ### Requirement: Desligamento total da escuta
 
 O sistema SHALL ter um botão que liga e desliga a escuta. Desligada, o sistema SHALL liberar o microfone (parar o `getUserMedia`) e SHALL NOT detectar nada. A escuta desligada SHALL ser o estado visível ("Escuta desligada") e a conversa por botão e por texto SHALL continuar funcionando.
