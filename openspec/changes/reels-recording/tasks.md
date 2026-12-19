@@ -57,3 +57,5 @@
 ## Verificação parcial em 19/12/2026
 
 No Chromium do Fedora, o modo entrou em tela cheia com largura 506 px para altura 900 px. Esc preservou a gravação e a saída restaurou o rodapé. Corrigido corte do formulário pelo painel de sugestões. Verificado em 360×680, 360×780, 390×844 e 1280×800. A sugestão exibiu três pontos. O teste com o backend real recebeu 200 para chat e síntese, mas excedeu 150 s até o repouso sob carga simultânea. A verificação final com microfone de Wesley continua aberta.
+
+Em nova execução com o backend real, a conversa por texto no modo Reels concluiu com chat e síntese HTTP 200, duas mensagens, nenhum alerta da conversa e restauração do rodapé. A gravação manual fora do modo Reels com frase sintética também concluiu. Falta avaliação audiovisual de Wesley.

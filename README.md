@@ -176,9 +176,9 @@ O mesmo app web empacotado como aplicativo instalável (change `versoes-fedora-a
 - **Build do frontend:** o Tauri empacota arquivos estáticos: `apps/desktop/scripts/build-frontend.sh` roda `next build` com `TAURI_BUILD=1`, que liga a exportação estática (`output: "export"` em `apps/web/next.config.ts`, com `cacheComponents`/`partialPrefetching` desligados só nesse build — ainda não suportados com exportação estática) e exige `apps/web/out/index.html`. O build web normal (`npm run build`) não muda.
 - **Pré-requisitos de build:** Rust + `cargo-tauri` 2.x, `webkit2gtk 4.1` (Fedora); para o Android, JDK 17 + Android SDK (API 36; a 37 ainda não existe no repositório do Google em 2026-12-10) + NDK 28.x + `rustup target add aarch64-linux-android`. O APK release precisa ser assinado com chave local (`key.properties`, nunca versionar).
 
-**Limitações honestas:** o Fedora precisa estar ligado e o backend no ar para o Android funcionar; a escuta só funciona com o modelo da palavra `lili.onnx` treinado (sem ele, a escuta fica desligada); os pacotes gerados nesta VM são de debug (maiores e mais lentos — o `.rpm` deu 77 MiB, o AppImage 128 MB); o build do APK não rodou nesta VM (a rede Java do sandbox bloqueia o download do Gradle e das dependências — o `.so` Rust já compila, 28,8 MB) e precisa ser feito no Fedora.
+**Limitações.** O Fedora precisa estar ligado e o backend acessível na mesma rede Wi-Fi. A ativação por voz requer o modelo local `lili.onnx`. O APK de teste é debug ARM64 e contém recursos privados. Não o publique.
 
-**Verificação (tarefas 5.1–5.4): pendente** — instalar as duas versões e dizer "Lili, ..." com o app aberto e em segundo plano (Fedora na bandeja, Android com a tela bloqueada), com o backend alcançável pela Wi-Fi.
+**Teste de 19/12/2026.** No Galaxy S24, Wesley confirmou a resposta sem toque com o app aberto e com a tela bloqueada. Ligue a escuta com a Lili aberta, aguarde alguns segundos, diga “Lili”, faça uma pausa curta e fale o pedido. A pausa ao final envia o pedido. Desligue a escuta para liberar o microfone. No Fedora, ainda faltam medições com a voz de Wesley na janela aberta e na bandeja.
 
 ## Modo de gravação (Reels)
 
