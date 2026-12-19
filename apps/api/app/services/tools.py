@@ -112,7 +112,7 @@ class TaskTools:
                         "Lista as tarefas da lista local. Use para "
                         "responder o que o usuário tem para hoje, o que "
                         "está pendente ou a lista inteira — e antes de "
-                        "concluir/apagar, para obter os ids."
+                        'concluir ou apagar, use periodo="todas" para obter os ids.'
                     ),
                     "parameters": {
                         "type": "object",

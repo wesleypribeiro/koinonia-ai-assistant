@@ -35,3 +35,7 @@
 ## Verificação parcial em 19/12/2026
 
 No Fedora, com o cliente configurado e armazenamento temporário, o LLM criou uma tarefa sem prazo e outra para amanhã às 14h no fuso local, listou, concluiu por título e aguardou confirmação para excluir. Cada turno reabriu o JSON. A consulta por voz no S24 retornou resposta e atualizou a lista. Falta a sequência completa por voz e a validação do painel pelo usuário.
+
+### Verificação adicional em 19/12/2026
+
+Com TestClient, cliente real do modelo, dados sintéticos e um processo novo a cada turno, uma das duas sequências iniciais manteve a tarefa futura mesmo após o sim. A outra acionou a exclusão. Após esclarecer as instruções de busca e confirmação, a repetição de sete turnos criou duas tarefas, resolveu amanhã às 14h no fuso de São Paulo, consultou o dia, não alterou o título ambíguo, concluiu a tarefa específica, aguardou o sim e só então consultou a lista e apagou a tarefa futura. Um oitavo processo confirmou a persistência da outra tarefa concluída. Nenhum dado da lista pessoal foi usado. A confirmação continua conversacional como definido no design. O resultado não garante a execução em todo turno futuro. Passaram 162 testes com serviços simulados.

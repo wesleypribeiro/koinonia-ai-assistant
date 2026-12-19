@@ -76,3 +76,7 @@ Fora da v1 por decisão de Wesley em 2026-12-17: nada de agendador, polling ou f
 - **Latência**: comando com ferramenta = uma chamada a mais ao modelo. Com RVC local, a resposta completa pode levar ~10 s; os pontinhos cobrem a espera e o texto continua sincronizado com o áudio.
 - **A lista é só do Fedora**: sem sincronização; o Android alcança o backend pela Wi-Fi de casa, como hoje.
 - **Sem disparo na v1**: "lembrete" não toca sozinho — ela só lê quando perguntada (decisão 1).
+
+### Reteste de exclusão em 19/12/2026
+
+Em duas conversas sintéticas de sete turnos com armazenamento temporário e reinício entre requisições, a confirmação de exclusão da tarefa de amanhã acionou a ferramenta em apenas uma. A causa exata não foi determinada. Tornar explícito no contexto do modelo que a consulta de identificação deve abranger todos os prazos e que o histórico não carrega os ids das ferramentas. Preservar o contrato da v1, com confirmação pela conversa.

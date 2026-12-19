@@ -68,6 +68,12 @@ O sistema SHALL apagar uma tarefa somente depois de confirmar com o usuário na 
 - **THEN** a tarefa é removida da lista local
 - **AND** a assistente confirma falando o título apagado
 
+#### Scenario: Confirmação em outro turno para tarefa futura
+
+- **WHEN** o usuário confirma a exclusão da tarefa específica que a assistente acabou de apresentar
+- **THEN** a busca para resolver o título inclui tarefas futuras e a assistente usa a ferramenta de exclusão antes de anunciar sucesso
+- **AND** quando há mais de uma candidata, pede esclarecimento e mantém a lista intacta
+
 #### Scenario: Usuário não confirma
 
 - **WHEN** o usuário pede para apagar e depois desiste ou muda de assunto

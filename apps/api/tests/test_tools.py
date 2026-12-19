@@ -451,3 +451,31 @@ def test_tasks_endpoint_returns_current_list(monkeypatch, tmp_path) -> None:
         "criada_em",
         "concluida_em",
     }
+
+
+def test_exclusao_confirmada_em_outro_turno_inclui_tarefa_futura(tmp_path: Path) -> None:
+    tools = _tools(tmp_path)
+    outra = tools.store.create_task("revisar contrato azul")
+    futura = tools.store.create_task(
+        "revisar contrato verde", datetime(2026, 12, 18, 14, tzinfo=TZ)
+    )
+    history = [
+        ChatMessage(role="user", content="Apague revisar contrato verde."),
+        ChatMessage(role="assistant", content="Confirma apagar revisar contrato verde?"),
+    ]
+    fake = _fake_client([
+        _message(tool_calls=[_tool_call("a", "listar_tarefas", {"periodo": "todas"})]),
+        _message(tool_calls=[_tool_call("b", "apagar_tarefa", {"id": futura.id})]),
+        _message(content="Apaguei revisar contrato verde."),
+    ])
+    result = generate_reply(
+        history=history, message="Sim, confirmo.", client=fake,
+        tools=_tools(tmp_path), clock=lambda: NOW,
+    )
+    messages = fake.chat.completions.calls[0]["messages"]
+    assert 'periodo="todas"' in messages[1]["content"]
+    assert messages[3]["content"] == history[1].content
+    listing = next(m for m in messages if m.get("tool_call_id") == "a")
+    assert futura.id in listing["content"]
+    assert [action.tool for action in result.actions] == ["listar_tarefas", "apagar_tarefa"]
+    assert [t.id for t in _tools(tmp_path).store.list_tasks()] == [outra.id]
