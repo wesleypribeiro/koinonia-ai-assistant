@@ -178,7 +178,7 @@ O mesmo app web empacotado como aplicativo instalável (change `versoes-fedora-a
 
 **Limitações.** O Fedora precisa estar ligado e o backend acessível na mesma rede Wi-Fi. A ativação por voz requer o modelo local `lili.onnx`. O APK de teste é debug ARM64 e contém recursos privados. Não o publique.
 
-**Teste de 19/12/2026.** No Galaxy S24, Wesley confirmou a resposta sem toque com o app aberto e com a tela bloqueada. Ligue a escuta com a Lili aberta, aguarde alguns segundos, diga “Lili”, faça uma pausa curta e fale o pedido. A pausa ao final envia o pedido. Desligue a escuta para liberar o microfone. No Fedora, ainda faltam medições com a voz de Wesley na janela aberta e na bandeja.
+**Teste de 19/12/2026.** No Galaxy S24, Wesley confirmou a resposta sem toque com o app aberto e com a tela bloqueada. Ligue a escuta com a Lili aberta, aguarde alguns segundos, diga “Lili”, faça uma pausa curta e fale o pedido. “Ouvindo você…” indica a gravação do pedido. A pausa ao final envia o pedido. “Ouvindo por Lili…” indica que o app voltou a esperar a palavra de ativação no próprio aparelho. Desligue a escuta para liberar o microfone. No Fedora, ainda faltam medições com a voz de Wesley na janela aberta e na bandeja.
 
 ## Modo de gravação (Reels)
 
